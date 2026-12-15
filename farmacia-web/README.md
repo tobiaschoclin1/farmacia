@@ -2,44 +2,22 @@
 
 Versión web del sistema de gestión de farmacia, construida con Spring Boot.
 
-## 🚀 Deployment recomendado: Render + Cron Job
+## 🚀 Deployment: Azure App Service
+
+Desplegado en Azure App Service (Linux, plan Free, región brazilsouth).
 
 ### Requisitos previos
 
-1. Cuenta en Render: https://render.com/
+1. Cuenta de Azure con App Service
 2. PostgreSQL gratuito (recomendado Neon): https://neon.tech/
 3. Repositorio en GitHub
 
-### Pasos rápidos
+### Variables de entorno
 
-1. Crear DB PostgreSQL en Neon
-2. En Render: **New** → **Web Service**
-3. Conectar este repositorio
-4. Configurar Docker:
-	- Environment: `Docker`
-	- Dockerfile Path: `./Dockerfile`
-5. Variables de entorno:
-	- `DATABASE_URL`
-	- `DATABASE_USER`
-	- `DATABASE_PASSWORD`
-	- `JAVA_OPTS=-Xmx512m -Xms256m`
-6. Deploy
-
-### Evitar sleep (mitigación)
-
-Este proyecto incluye workflow:
-
-- `.github/workflows/keep-render-awake.yml`
-
-Configura en GitHub el secret:
-
-- `RENDER_HEALTHCHECK_URL=https://tu-app.onrender.com/api/dashboard/kpis`
-
-Con eso, se envía un ping cada 10 minutos para reducir cold starts.
-
-### Guía completa
-
-Ver [RENDER_DEPLOY.md](../RENDER_DEPLOY.md).
+- `DATABASE_URL`
+- `DATABASE_USER`
+- `DATABASE_PASSWORD`
+- `JAVA_OPTS=-Xmx512m -Xms256m`
 
 ## 🛠️ Desarrollo local
 

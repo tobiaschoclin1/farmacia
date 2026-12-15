@@ -6,7 +6,7 @@ Sistema web moderno para gestión integral de stock, productos y movimientos far
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.4-brightgreen?style=flat-square)](https://spring.io/projects/spring-boot)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-blue?style=flat-square)](https://www.postgresql.org/)
 
-🌐 **Demo en vivo:** [https://farmacia-2xm1.onrender.com](https://farmacia-2xm1.onrender.com)
+🌐 **Demo en vivo:** [https://farmacia-tobias.azurewebsites.net](https://farmacia-tobias.azurewebsites.net)
 
 ---
 
@@ -59,7 +59,9 @@ open http://localhost:8080
 
 ---
 
-## 🌐 Deploy en Render (Gratis)
+## ☁️ Deploy en Azure App Service
+
+Desplegado en Azure App Service (Linux, plan Free, región brazilsouth).
 
 ### 1. Base de Datos PostgreSQL
 
@@ -68,30 +70,13 @@ open http://localhost:8080
 2. Crear proyecto "farmacia"
 3. Copiar Connection String
 
-### 2. Web Service en Render
-
-1. [render.com](https://render.com) → New Web Service
-2. Conectar repositorio GitHub
-3. Configuración:
-   - **Environment:** Docker
-   - **Dockerfile:** `./Dockerfile`
-
-### 3. Variables de Entorno
+### 2. Variables de Entorno
 
 ```bash
 DATABASE_URL=jdbc:postgresql://host.neon.tech:5432/neondb?sslmode=require
 DATABASE_USER=usuario
 DATABASE_PASSWORD=password
 ```
-
-### 4. Keep-Alive (Evitar Sleep)
-
-**UptimeRobot (Recomendado):**
-1. [uptimerobot.com](https://uptimerobot.com) → Add Monitor
-2. URL: `https://tu-app.onrender.com/api/dashboard/kpis`
-3. Interval: 5 minutes
-
-✅ Tu servicio nunca dormirá
 
 ---
 
@@ -152,8 +137,7 @@ farmacia/
 
 **DevOps:**
 - Docker
-- Render
-- GitHub Actions
+- Azure App Service
 
 ---
 
@@ -178,10 +162,6 @@ DROP TABLE IF EXISTS flyway_schema_history CASCADE;
 -- Luego redeploy
 ```
 
-### Servicio se duerme
-
-Configura UptimeRobot (ver sección Keep-Alive)
-
 ---
 
 ## 📝 Licencia
@@ -195,7 +175,7 @@ MIT License - Código abierto para fines educativos
 **Tobias Choclin**  
 📧 Email: tobiaschoclin1@gmail.com  
 🔗 GitHub: [github.com/tobiaschoclin1](https://github.com/tobiaschoclin1)  
-🌐 Demo: [farmacia-2xm1.onrender.com](https://farmacia-2xm1.onrender.com)
+🌐 Demo: [farmacia-tobias.azurewebsites.net](https://farmacia-tobias.azurewebsites.net)
 
 ---
 
