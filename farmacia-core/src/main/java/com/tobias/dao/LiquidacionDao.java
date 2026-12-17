@@ -102,7 +102,7 @@ public class LiquidacionDao {
    *
    * @return true si insertó o actualizó
    */
-  public boolean guardar(LiquidacionPropuesta p) throws Exception {
+  public boolean guardar(LiquidacionPropuesta p, LocalDateTime ahora) throws Exception {
     try (Connection c = connections.get()) {
       Integer pendienteId = null;
       boolean resuelta = false;
@@ -118,13 +118,15 @@ public class LiquidacionDao {
       if (resuelta) return false;
 
       String cols = "producto_id, fecha_vencimiento, dias_para_vencer, stock_lote, demanda_diaria, unidades_vendibles,"
-          + " unidades_sobrantes, costo_unitario, valor_sobrante, accion, detalle_accion, proveedor_id, motivo, perdida_evitada";
+          + " unidades_sobrantes, costo_unitario, valor_sobrante, accion, detalle_accion, plan_promocion, proveedor_id, motivo,"
+          + " perdida_evitada";
       String sql = pendienteId == null
-          ? "INSERT INTO liquidacion_propuesta (" + cols + ", lote_id, estado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDIENTE')"
+          ? "INSERT INTO liquidacion_propuesta (" + cols + ", fecha_generacion, lote_id, estado)"
+            + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDIENTE')"
           : "UPDATE liquidacion_propuesta SET producto_id=?, fecha_vencimiento=?, dias_para_vencer=?, stock_lote=?,"
             + " demanda_diaria=?, unidades_vendibles=?, unidades_sobrantes=?, costo_unitario=?, valor_sobrante=?,"
-            + " accion=?, detalle_accion=?, proveedor_id=?, motivo=?, perdida_evitada=?,"
-            + " fecha_generacion=CURRENT_TIMESTAMP WHERE id=?";
+            + " accion=?, detalle_accion=?, plan_promocion=?, proveedor_id=?, motivo=?, perdida_evitada=?,"
+            + " fecha_generacion=? WHERE id=?";
       try (PreparedStatement ps = c.prepareStatement(sql)) {
         int i = 1;
         ps.setInt(i++, p.getProductoId());
@@ -138,9 +140,11 @@ public class LiquidacionDao {
         setDecimal(ps, i++, p.getValorSobrante());
         ps.setString(i++, p.getAccion().name());
         ps.setString(i++, p.getDetalleAccion());
+        ps.setString(i++, p.getPlanPromocion());
         if (p.getProveedorId() == null) ps.setNull(i++, Types.INTEGER); else ps.setInt(i++, p.getProveedorId());
         ps.setString(i++, p.getMotivo());
         setDecimal(ps, i++, p.getPerdidaEvitada());
+        setTimestamp(c, ps, i++, ahora);
         ps.setInt(i, pendienteId == null ? p.getLoteId() : pendienteId);
         ps.executeUpdate();
       }
@@ -148,15 +152,21 @@ public class LiquidacionDao {
     }
   }
 
+  /**
+   * Propuestas en un estado. Pendientes: las más urgentes primero.
+   * Resueltas: las más recientes primero, hasta 200.
+   */
   public List<LiquidacionPropuesta> listarPorEstado(EstadoPropuesta estado) throws Exception {
+    String orden = estado == EstadoPropuesta.PENDIENTE
+        ? "ORDER BY lp.dias_para_vencer, lp.id"
+        : "ORDER BY lp.fecha_resolucion DESC, lp.id DESC LIMIT 200";
     String sql = """
         SELECT lp.*, p.nombre AS producto_nombre, pr.nombre AS proveedor_nombre
         FROM liquidacion_propuesta lp
         JOIN productos p ON p.id = lp.producto_id
         LEFT JOIN proveedores pr ON pr.id = lp.proveedor_id
         WHERE lp.estado = ?
-        ORDER BY lp.dias_para_vencer, lp.id
-        """;
+        """ + orden;
     List<LiquidacionPropuesta> out = new ArrayList<>();
     try (Connection c = connections.get(); PreparedStatement ps = c.prepareStatement(sql)) {
       ps.setString(1, estado.name());
@@ -189,15 +199,36 @@ public class LiquidacionDao {
    *
    * @return true si se actualizó
    */
-  public boolean cambiarEstado(int id, EstadoPropuesta desde, EstadoPropuesta hacia, String usuario) throws Exception {
-    String sql = "UPDATE liquidacion_propuesta SET estado = ?, resuelto_por = ?, fecha_resolucion = CURRENT_TIMESTAMP"
+  public boolean cambiarEstado(int id, EstadoPropuesta desde, EstadoPropuesta hacia, String usuario,
+                               LocalDateTime ahora) throws Exception {
+    String sql = "UPDATE liquidacion_propuesta SET estado = ?, resuelto_por = ?, fecha_resolucion = ?"
         + " WHERE id = ? AND estado = ?";
     try (Connection c = connections.get(); PreparedStatement ps = c.prepareStatement(sql)) {
       ps.setString(1, hacia.name());
       ps.setString(2, usuario);
-      ps.setInt(3, id);
-      ps.setString(4, desde.name());
+      setTimestamp(c, ps, 3, ahora);
+      ps.setInt(4, id);
+      ps.setString(5, desde.name());
       return ps.executeUpdate() == 1;
+    }
+  }
+
+  /** Cantidad de propuestas por estado. */
+  public Map<EstadoPropuesta, Integer> contarPorEstado() throws Exception {
+    Map<EstadoPropuesta, Integer> out = new EnumMap<>(EstadoPropuesta.class);
+    for (EstadoPropuesta e : EstadoPropuesta.values()) out.put(e, 0);
+    try (Connection c = connections.get(); Statement st = c.createStatement();
+         ResultSet rs = st.executeQuery("SELECT estado, COUNT(*) AS n FROM liquidacion_propuesta GROUP BY estado")) {
+      while (rs.next()) out.put(EstadoPropuesta.valueOf(rs.getString("estado")), rs.getInt("n"));
+    }
+    return out;
+  }
+
+  /** Fecha/hora de la última generación registrada (texto tal como lo guarda la base), o null. */
+  public String ultimaGeneracion() throws Exception {
+    try (Connection c = connections.get(); Statement st = c.createStatement();
+         ResultSet rs = st.executeQuery("SELECT MAX(fecha_generacion) FROM liquidacion_propuesta")) {
+      return rs.next() ? rs.getString(1) : null;
     }
   }
 
@@ -220,6 +251,7 @@ public class LiquidacionDao {
     p.setValorSobrante(rs.getBigDecimal("valor_sobrante"));
     p.setAccion(AccionLiquidacion.valueOf(rs.getString("accion")));
     p.setDetalleAccion(rs.getString("detalle_accion"));
+    p.setPlanPromocion(rs.getString("plan_promocion"));
     int prov = rs.getInt("proveedor_id");
     p.setProveedorId(rs.wasNull() ? null : prov);
     p.setProveedorNombre(rs.getString("proveedor_nombre"));
@@ -256,8 +288,9 @@ public class LiquidacionDao {
   }
 
   private static void setTimestamp(Connection c, PreparedStatement ps, int i, LocalDateTime t) throws SQLException {
-    if (isSqlite(c)) ps.setString(i, t.format(SQLITE_TS));
-    else ps.setObject(i, t);
+    LocalDateTime seg = t.withNano(0);
+    if (isSqlite(c)) ps.setString(i, seg.format(SQLITE_TS));
+    else ps.setObject(i, seg);
   }
 
   private static void setDecimal(PreparedStatement ps, int i, BigDecimal v) throws SQLException {

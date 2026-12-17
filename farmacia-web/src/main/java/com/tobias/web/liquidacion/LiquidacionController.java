@@ -1,5 +1,6 @@
 package com.tobias.web.liquidacion;
 
+import com.tobias.model.EstadoPropuesta;
 import com.tobias.model.LiquidacionPropuesta;
 import com.tobias.service.LiquidacionService;
 import com.tobias.web.security.AdminGuard;
@@ -28,11 +29,33 @@ public class LiquidacionController {
     this.adminGuard = adminGuard;
   }
 
+  /** Propuestas pendientes (por defecto) o, con ?estado=, el historial de ese estado. */
   @GetMapping
-  public ResponseEntity<?> pendientes(Authentication auth) throws Exception {
+  public ResponseEntity<?> listar(@RequestParam(required = false) String estado, Authentication auth) throws Exception {
     if (!adminGuard.esAdmin(auth)) return prohibido();
-    List<LiquidacionPropuesta> lista = service.listarPendientes();
+    if (estado == null || estado.isBlank()) return ResponseEntity.ok(service.listarPendientes());
+    EstadoPropuesta e;
+    try {
+      e = EstadoPropuesta.valueOf(estado.trim().toUpperCase());
+    } catch (IllegalArgumentException ex) {
+      return ResponseEntity.badRequest().body(Map.of("error", "Estado inválido: " + estado));
+    }
+    List<LiquidacionPropuesta> lista = service.listar(e);
     return ResponseEntity.ok(lista);
+  }
+
+  /** Totales para el tablero, el menú y los indicadores de la página. */
+  @GetMapping("/resumen")
+  public ResponseEntity<?> resumen(Authentication auth) throws Exception {
+    if (!adminGuard.esAdmin(auth)) return prohibido();
+    return ResponseEntity.ok(service.resumen());
+  }
+
+  /** Corre el análisis ahora. Solo genera o actualiza propuestas PENDIENTE; no ejecuta nada. */
+  @PostMapping("/generar")
+  public ResponseEntity<?> generar(Authentication auth) throws Exception {
+    if (!adminGuard.esAdmin(auth)) return prohibido();
+    return ResponseEntity.ok(service.generarPropuestas(service.hoy()));
   }
 
   @PostMapping("/{id}/aprobar")

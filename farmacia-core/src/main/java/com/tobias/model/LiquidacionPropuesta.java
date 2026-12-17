@@ -2,6 +2,8 @@ package com.tobias.model;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Fila de liquidacion_propuesta. */
 public class LiquidacionPropuesta {
@@ -20,6 +22,7 @@ public class LiquidacionPropuesta {
   private BigDecimal valorSobrante;
   private AccionLiquidacion accion;
   private String detalleAccion;
+  private String planPromocion;
   private Integer proveedorId;
   private String proveedorNombre;
   private String motivo;
@@ -58,6 +61,25 @@ public class LiquidacionPropuesta {
   public void setAccion(AccionLiquidacion accion) { this.accion = accion; }
   public String getDetalleAccion() { return detalleAccion; }
   public void setDetalleAccion(String detalleAccion) { this.detalleAccion = detalleAccion; }
+  /** Plan de la promoción serializado: descuento|desde|hasta|unidades separados por ';'. */
+  public String getPlanPromocion() { return planPromocion; }
+  public void setPlanPromocion(String planPromocion) { this.planPromocion = planPromocion; }
+
+  /** Un escalón de la promoción propuesta. */
+  public record TramoPlan(double descuento, LocalDate desde, LocalDate hasta, long unidades) {}
+
+  /** Plan de la promoción como lista (vacía si la acción no es PROMOCION). */
+  public List<TramoPlan> getTramos() {
+    List<TramoPlan> out = new ArrayList<>();
+    if (planPromocion == null || planPromocion.isBlank()) return out;
+    for (String t : planPromocion.split(";")) {
+      String[] f = t.split("\\|");
+      if (f.length != 4) continue;
+      out.add(new TramoPlan(Double.parseDouble(f[0]), LocalDate.parse(f[1]), LocalDate.parse(f[2]), Long.parseLong(f[3])));
+    }
+    return out;
+  }
+
   public Integer getProveedorId() { return proveedorId; }
   public void setProveedorId(Integer proveedorId) { this.proveedorId = proveedorId; }
   public String getProveedorNombre() { return proveedorNombre; }

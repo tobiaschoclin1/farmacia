@@ -69,6 +69,36 @@
         });
     }
 
+    // Muestra lo reservado a administradores y el contador de propuestas de liquidación.
+    // La API valida el rol en el servidor: esto solo evita mostrar enlaces que darían 403.
+    async function updateAdminUi() {
+        const user = await getCurrentUser();
+        if (!user || user.rol !== 'ADMINISTRADOR') return;
+
+        document.querySelectorAll('[data-admin-only]').forEach(el => {
+            el.style.display = '';
+        });
+        if (window.location.pathname.startsWith('/liquidaciones')) {
+            document.querySelectorAll('a[href="/liquidaciones"].nav-item').forEach(el => el.classList.add('active'));
+        }
+        window.refreshLiquidacionesBadge();
+    }
+
+    window.refreshLiquidacionesBadge = async function() {
+        try {
+            const response = await fetch('/api/liquidaciones/resumen');
+            if (!response.ok) return;
+            const resumen = await response.json();
+            document.querySelectorAll('[data-liquidaciones-badge]').forEach(el => {
+                el.textContent = resumen.pendientes > 99 ? '99+' : String(resumen.pendientes);
+                el.style.display = resumen.pendientes > 0 ? '' : 'none';
+            });
+            document.dispatchEvent(new CustomEvent('liquidaciones:resumen', { detail: resumen }));
+        } catch (error) {
+            console.error('Error al cargar el resumen de liquidaciones:', error);
+        }
+    };
+
     // Cerrar sesión
     window.logout = function() {
         sessionStorage.removeItem('user');
@@ -79,8 +109,10 @@
     // Ejecutar al cargar la página
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', updateUserProfile);
+        document.addEventListener('DOMContentLoaded', updateAdminUi);
     } else {
         updateUserProfile();
+        updateAdminUi();
     }
 
     // Exponer función globalmente

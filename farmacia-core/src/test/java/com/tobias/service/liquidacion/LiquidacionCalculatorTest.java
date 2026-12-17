@@ -191,6 +191,20 @@ class LiquidacionCalculatorTest {
       assertEquals(70, p.getUnidadesSobrantes());
       assertEquals(new BigDecimal("395.00"), p.getPerdidaEvitada());
       assertTrue(p.getDetalleAccion().startsWith("15% del 2026-12-17"));
+      // Plan estructurado que usa la pantalla
+      assertEquals(3, p.getTramos().size());
+      assertEquals(0.15, p.getTramos().get(0).descuento(), 1e-9);
+      assertEquals(HOY, p.getTramos().get(0).desde());
+      assertEquals(HOY.plusDays(29), p.getTramos().get(2).hasta());
+      assertEquals(22, p.getTramos().get(2).unidades());
+      assertTrue(p.getMotivo().contains("$ 7.000,00"), p.getMotivo());
+    }
+
+    @Test
+    void soloLaPromocionTienePlan() {
+      LiquidacionPropuesta p = calc.evaluar(lote(20, 100, 0, 0, "50", null), HOY).orElseThrow();
+      assertNull(p.getPlanPromocion());
+      assertTrue(p.getTramos().isEmpty());
     }
 
     @Test

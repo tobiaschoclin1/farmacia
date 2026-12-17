@@ -79,6 +79,23 @@ class LiquidacionControllerTest {
   }
 
   @Test
+  void usuarioComunNoVeResumenNiGenera() throws Exception {
+    when(authService.buscarPorEmail("op@farmacia.com")).thenReturn(usuario("op@farmacia.com", "USUARIO"));
+    mvc.perform(get("/api/liquidaciones/resumen").with(user("op@farmacia.com"))).andExpect(status().isForbidden());
+    mvc.perform(post("/api/liquidaciones/generar").with(user("op@farmacia.com"))).andExpect(status().isForbidden());
+    verifyNoInteractions(service);
+  }
+
+  @Test
+  void adminFiltraPorEstadoYValidaElParametro() throws Exception {
+    when(authService.buscarPorEmail("admin@farmacia.com")).thenReturn(usuario("admin@farmacia.com", "ADMINISTRADOR"));
+    when(service.listar(EstadoPropuesta.APROBADA)).thenReturn(List.of());
+    mvc.perform(get("/api/liquidaciones?estado=aprobada").with(user("admin@farmacia.com"))).andExpect(status().isOk());
+    verify(service).listar(EstadoPropuesta.APROBADA);
+    mvc.perform(get("/api/liquidaciones?estado=CUALQUIERA").with(user("admin@farmacia.com"))).andExpect(status().isBadRequest());
+  }
+
+  @Test
   void adminRecibe404y409() throws Exception {
     when(authService.buscarPorEmail("admin@farmacia.com")).thenReturn(usuario("admin@farmacia.com", "ADMINISTRADOR"));
     when(service.rechazar(eq(99), anyString())).thenThrow(new NoSuchElementException("No existe la propuesta 99"));

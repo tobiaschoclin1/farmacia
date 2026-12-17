@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import javax.sql.DataSource;
+import java.time.ZoneId;
 
 @Configuration
 public class BeansConfig {
@@ -45,8 +46,10 @@ public class BeansConfig {
     public LiquidacionService liquidacionService(
             LiquidacionDao liquidacionDao,
             @Value("${farmacia.liquidacion.dias-horizonte:30}") int diasHorizonte,
-            @Value("${farmacia.liquidacion.ventana-demanda-dias:90}") int ventanaDemandaDias) {
+            @Value("${farmacia.liquidacion.ventana-demanda-dias:90}") int ventanaDemandaDias,
+            @Value("${farmacia.liquidacion.scheduler.zone:America/Argentina/Buenos_Aires}") String zona) {
         return new LiquidacionService(liquidacionDao,
-                new LiquidacionParametros(diasHorizonte, ventanaDemandaDias, LiquidacionParametros.TRAMOS_DEFAULT));
+                new LiquidacionParametros(diasHorizonte, ventanaDemandaDias, LiquidacionParametros.TRAMOS_DEFAULT),
+                ZoneId.of(zona));
     }
 }

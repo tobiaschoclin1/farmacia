@@ -5,11 +5,13 @@ import com.tobias.model.LiquidacionPropuesta;
 import com.tobias.service.liquidacion.LiquidacionParametros.TramoPromocion;
 
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -23,6 +25,7 @@ import java.util.Optional;
 public final class LiquidacionCalculator {
 
   private static final BigDecimal CIEN = BigDecimal.valueOf(100);
+  private static final Locale ES_AR = Locale.forLanguageTag("es-AR");
 
   private final LiquidacionParametros parametros;
 
@@ -161,9 +164,9 @@ public final class LiquidacionCalculator {
     p.setProveedorId(lote.proveedorId());
     p.setProveedorNombre(lote.proveedorNombre());
 
-    String base = String.format("Demanda %.2f u/día (últimos %d días). Se venden ~%d de %d u antes de vencer; sobran %d u",
+    String base = String.format(ES_AR, "Demanda %.2f u/día (últimos %d días). Se venden ~%d de %d u antes de vencer; sobran %d u",
         demanda, parametros.ventanaDemandaDias(), vendibles, lote.stockLote(), sobrante);
-    String valorTxt = costo == null ? " (lote sin costo cargado)" : " (valor a costo $" + p.getValorSobrante() + ")";
+    String valorTxt = costo == null ? " (lote sin costo cargado)" : " (valor a costo " + pesos(p.getValorSobrante()) + ")";
 
     if (dias <= 0) {
       p.setAccion(AccionLiquidacion.BAJA);
@@ -205,15 +208,16 @@ public final class LiquidacionCalculator {
             + " (reintegro " + acuerdo.porcentajeReintegro().stripTrailingZeros().toPlainString() + "% del costo)");
         p.setMotivo(base + valorTxt + ". El proveedor acepta devoluciones con al menos "
             + acuerdo.diasMinimosRestantes() + " días de vida y al lote le quedan " + dias + "."
-            + (pePromo != null ? " La promoción recuperaría $" + pePromo + "." : ""));
+            + (pePromo != null ? " La promoción recuperaría " + pesos(pePromo) + "." : ""));
       }
       case PROMOCION -> {
         p.setAccion(AccionLiquidacion.PROMOCION);
         p.setPerdidaEvitada(pePromo);
         p.setDetalleAccion(describirTramos(sim));
+        p.setPlanPromocion(serializarTramos(sim));
         p.setMotivo(base + valorTxt + ". Con descuento escalonado se estiman ~"
             + Math.round(extra) + " u vendidas de más."
-            + (acuerdo == null ? " Sin acuerdo de devolución." : devolucionPosible ? " La devolución recuperaría $" + peDevolucion + "."
+            + (acuerdo == null ? " Sin acuerdo de devolución." : devolucionPosible ? " La devolución recuperaría " + pesos(peDevolucion) + "."
                 : " Fuera de plazo de devolución (mín. " + acuerdo.diasMinimosRestantes() + " días)."));
       }
       default -> {
@@ -232,6 +236,14 @@ public final class LiquidacionCalculator {
     return Optional.of(p);
   }
 
+  /** Importe en formato argentino: $ 1.234,50 */
+  static String pesos(BigDecimal v) {
+    NumberFormat f = NumberFormat.getNumberInstance(ES_AR);
+    f.setMinimumFractionDigits(2);
+    f.setMaximumFractionDigits(2);
+    return "$ " + f.format(v);
+  }
+
   private static String nombreProveedor(LoteCandidato lote) {
     return lote.proveedorNombre() != null ? lote.proveedorNombre() : "el proveedor";
   }
@@ -242,6 +254,16 @@ public final class LiquidacionCalculator {
       if (sb.length() > 0) sb.append("; ");
       sb.append(Math.round(t.descuento() * 100)).append("% del ").append(t.desde()).append(" al ").append(t.hasta())
           .append(" (~").append(Math.round(t.unidadesVendidas())).append(" u)");
+    }
+    return sb.toString();
+  }
+
+  private static String serializarTramos(SimulacionPromocion sim) {
+    StringBuilder sb = new StringBuilder();
+    for (SimulacionPromocion.Tramo t : sim.tramos()) {
+      if (sb.length() > 0) sb.append(';');
+      sb.append(t.descuento()).append('|').append(t.desde()).append('|').append(t.hasta())
+          .append('|').append(Math.round(t.unidadesVendidas()));
     }
     return sb.toString();
   }

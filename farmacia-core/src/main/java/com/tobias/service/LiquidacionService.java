@@ -2,13 +2,18 @@ package com.tobias.service;
 
 import com.tobias.dao.LiquidacionDao;
 import com.tobias.dao.LiquidacionDao.LoteConStock;
+import com.tobias.model.AccionLiquidacion;
 import com.tobias.model.EstadoPropuesta;
 import com.tobias.model.LiquidacionPropuesta;
 import com.tobias.service.liquidacion.LiquidacionCalculator;
 import com.tobias.service.liquidacion.LiquidacionParametros;
 import com.tobias.service.liquidacion.LoteCandidato;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -25,11 +30,23 @@ public class LiquidacionService {
   private final LiquidacionDao dao;
   private final LiquidacionParametros parametros;
   private final LiquidacionCalculator calculator;
+  private final ZoneId zona;
 
   public LiquidacionService(LiquidacionDao dao, LiquidacionParametros parametros) {
+    this(dao, parametros, ZoneId.systemDefault());
+  }
+
+  /** @param zona zona horaria con la que se registran fecha de generación y de resolución */
+  public LiquidacionService(LiquidacionDao dao, LiquidacionParametros parametros, ZoneId zona) {
     this.dao = dao;
     this.parametros = parametros;
     this.calculator = new LiquidacionCalculator(parametros);
+    this.zona = zona;
+  }
+
+  /** Fecha de hoy en la zona configurada. */
+  public LocalDate hoy() {
+    return LocalDate.now(zona);
   }
 
   public LiquidacionParametros getParametros() {
@@ -46,6 +63,7 @@ public class LiquidacionService {
     Map<Integer, List<LoteConStock>> porProducto = lotes.stream()
         .collect(Collectors.groupingBy(LoteConStock::productoId));
 
+    LocalDateTime ahora = LocalDateTime.now(zona);
     int evaluados = 0, guardadas = 0, omitidas = 0;
     for (LoteConStock l : lotes) {
       long dias = ChronoUnit.DAYS.between(hoy, l.fechaVencimiento());
@@ -55,13 +73,42 @@ public class LiquidacionService {
           salidas.getOrDefault(l.productoId(), 0L));
       Optional<LiquidacionPropuesta> propuesta = calculator.evaluar(candidato, hoy);
       if (propuesta.isEmpty()) continue;
-      if (dao.guardar(propuesta.get())) guardadas++; else omitidas++;
+      if (dao.guardar(propuesta.get(), ahora)) guardadas++; else omitidas++;
     }
     return new ResultadoGeneracion(evaluados, guardadas, omitidas);
   }
 
   public List<LiquidacionPropuesta> listarPendientes() throws Exception {
     return dao.listarPorEstado(EstadoPropuesta.PENDIENTE);
+  }
+
+  public List<LiquidacionPropuesta> listar(EstadoPropuesta estado) throws Exception {
+    return dao.listarPorEstado(estado);
+  }
+
+  /** Totales para el tablero y el menú. */
+  public record Resumen(int pendientes, int aprobadas, int rechazadas, int ejecutadas,
+                        BigDecimal valorEnRiesgo, BigDecimal perdidaEvitada, long unidadesSobrantes,
+                        Map<AccionLiquidacion, Integer> pendientesPorAccion, String ultimaGeneracion,
+                        int diasHorizonte) {}
+
+  public Resumen resumen() throws Exception {
+    List<LiquidacionPropuesta> pend = dao.listarPorEstado(EstadoPropuesta.PENDIENTE);
+    Map<EstadoPropuesta, Integer> conteo = dao.contarPorEstado();
+    BigDecimal valor = BigDecimal.ZERO, evitada = BigDecimal.ZERO;
+    long sobrantes = 0;
+    Map<AccionLiquidacion, Integer> porAccion = new EnumMap<>(AccionLiquidacion.class);
+    for (AccionLiquidacion a : AccionLiquidacion.values()) porAccion.put(a, 0);
+    for (LiquidacionPropuesta p : pend) {
+      if (p.getValorSobrante() != null) valor = valor.add(p.getValorSobrante());
+      if (p.getPerdidaEvitada() != null) evitada = evitada.add(p.getPerdidaEvitada());
+      sobrantes += p.getUnidadesSobrantes();
+      porAccion.merge(p.getAccion(), 1, Integer::sum);
+    }
+    return new Resumen(conteo.get(EstadoPropuesta.PENDIENTE), conteo.get(EstadoPropuesta.APROBADA),
+        conteo.get(EstadoPropuesta.RECHAZADA), conteo.get(EstadoPropuesta.EJECUTADA),
+        valor.setScale(2, RoundingMode.HALF_UP), evitada.setScale(2, RoundingMode.HALF_UP), sobrantes,
+        porAccion, dao.ultimaGeneracion(), parametros.diasHorizonte());
   }
 
   /** Marca la propuesta como APROBADA. No ejecuta la acción. */
@@ -78,7 +125,7 @@ public class LiquidacionService {
     LiquidacionPropuesta actual = dao.buscarPorId(id)
         .orElseThrow(() -> new NoSuchElementException("No existe la propuesta " + id));
     if (actual.getEstado() != EstadoPropuesta.PENDIENTE
-        || !dao.cambiarEstado(id, EstadoPropuesta.PENDIENTE, hacia, usuario)) {
+        || !dao.cambiarEstado(id, EstadoPropuesta.PENDIENTE, hacia, usuario, LocalDateTime.now(zona))) {
       throw new IllegalStateException("La propuesta " + id + " ya no está PENDIENTE");
     }
     return dao.buscarPorId(id).orElseThrow();

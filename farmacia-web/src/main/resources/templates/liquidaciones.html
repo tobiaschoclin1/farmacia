@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/x-icon" href="/favicon.png">
+    <title th:text="#{liq.title} + ' - ' + #{app.name}">Expiry liquidation - Pharmacy</title>
+    <link rel="stylesheet" href="/css/theme-sidebar.css">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <a href="/dashboard" class="sidebar-logo">
+                    <img src="/img/logo.png" th:alt="#{app.name}" style="width: 40px; height: 40px; border-radius: 10px; object-fit: cover;">
+                    <span class="sidebar-logo-text" th:text="#{app.name}">Pharmacy</span>
+                </a>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-section">
+                    <div class="nav-section-title" th:text="#{nav.principal}">Main</div>
+                    <a href="/dashboard" class="nav-item">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                        </svg>
+                        <span th:text="#{nav.dashboard}">Dashboard</span>
+                    </a>
+                </div>
+
+                <div class="nav-section">
+                    <div class="nav-section-title" th:text="#{nav.gestion}">Management</div>
+                    <a href="/productos" class="nav-item">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                            <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                        </svg>
+                        <span th:text="#{nav.productos}">Products</span>
+                    </a>
+                    <a href="/stock" class="nav-item">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M3 3h18v18H3z M3 9h18 M9 21V9"></path>
+                        </svg>
+                        <span th:text="#{nav.stock}">Stock</span>
+                    </a>
+                    <a href="/vencimientos" class="nav-item">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                        <span th:text="#{nav.vencimientos}">Expirations</span>
+                    </a>
+                    <a href="/liquidaciones" class="nav-item active" data-admin-only style="display: none;">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                        </svg>
+                        <span th:text="#{nav.liquidaciones}">Liquidations</span>
+                        <span class="nav-item-badge" data-liquidaciones-badge style="display: none;"></span>
+                    </a>
+                </div>
+
+                <div class="nav-section">
+                    <div class="nav-section-title" th:text="#{nav.movimientos}">Movements</div>
+                    <a href="/entradas" class="nav-item">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <polyline points="19 12 12 19 5 12"></polyline>
+                        </svg>
+                        <span th:text="#{nav.entradas}">Entries</span>
+                    </a>
+                    <a href="/salidas" class="nav-item">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <line x1="12" y1="19" x2="12" y2="5"></line>
+                            <polyline points="5 12 12 5 19 12"></polyline>
+                        </svg>
+                        <span th:text="#{nav.salidas}">Exits</span>
+                    </a>
+                </div>
+
+                <div class="nav-section">
+                    <div class="nav-section-title" th:text="#{nav.sistema}">System</div>
+                    <a href="/configuracion" class="nav-item">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                        <span th:text="#{nav.configuracion}">Settings</span>
+                    </a>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <a href="/usuario" class="sidebar-profile">
+                    <div class="sidebar-avatar">TC</div>
+                    <div class="sidebar-profile-info">
+                        <div class="sidebar-profile-name">Tobias Choclin</div>
+                        <div class="sidebar-profile-role" th:text="#{profile.administrator}">Administrator</div>
+                    </div>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Contenido Principal -->
+        <main class="main-wrapper">
+            <!-- Language Selector -->
+            <div class="lang-bar">
+                <div th:replace="~{language-selector :: language-selector}"></div>
+            </div>
+
+            <div class="main-content">
+                <div class="page-header">
+                    <div class="page-header-top">
+                        <div>
+                            <h1 class="page-title" th:text="#{liq.title}">Expiry liquidation</h1>
+                            <p class="page-subtitle" th:text="#{liq.subtitle}">Agent proposals to recover value from batches about to expire</p>
+                        </div>
+                        <div class="page-actions" id="liq-header-actions" style="display: none; align-items: center; gap: 12px;">
+                            <span id="liq-last-run" style="font-size: 13px; color: var(--text-secondary);"></span>
+                            <button type="button" class="button secondary" id="liq-analyze" style="display: inline-flex; align-items: center; gap: 8px;">
+                                <svg id="liq-analyze-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                    <polyline points="23 4 23 10 17 10"></polyline>
+                                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                                </svg>
+                                <span id="liq-analyze-text" th:text="#{liq.analyze}">Analyze now</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="liq-admin" style="display: none;">
+                    <div class="lq-notice">
+                        <svg width="18" height="18" fill="none" stroke="#4A7BA7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                        </svg>
+                        <div id="liq-notice-text"></div>
+                    </div>
+
+                    <div class="metrics-grid" style="margin-bottom: 24px;">
+                        <div class="metric-card">
+                            <div class="metric-icon" style="background-color: rgba(74, 123, 167, 0.1);">
+                                <svg width="24" height="24" fill="none" stroke="#4A7BA7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                                    <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                                </svg>
+                            </div>
+                            <div class="metric-label" th:text="#{liq.kpi.pending}">Pending</div>
+                            <div class="metric-value" style="color: #4A7BA7;" id="kpi-pendientes">–</div>
+                            <div class="metric-change" th:text="#{liq.kpi.pending.desc}">Awaiting your decision</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-icon" style="background-color: rgba(217, 112, 102, 0.1);">
+                                <svg width="24" height="24" fill="none" stroke="#D97066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                                </svg>
+                            </div>
+                            <div class="metric-label" th:text="#{liq.kpi.risk}">Value at risk</div>
+                            <div class="metric-value" style="color: #D97066;" id="kpi-riesgo">–</div>
+                            <div class="metric-change" th:text="#{liq.kpi.risk.desc}">Surplus at cost</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-icon" style="background-color: rgba(95, 155, 141, 0.1);">
+                                <svg width="24" height="24" fill="none" stroke="#5F9B8D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                                    <polyline points="17 6 23 6 23 12"></polyline>
+                                </svg>
+                            </div>
+                            <div class="metric-label" th:text="#{liq.kpi.saved}">Loss avoided</div>
+                            <div class="metric-value" style="color: #3D6F64;" id="kpi-evitada">–</div>
+                            <div class="metric-change" th:text="#{liq.kpi.saved.desc}">Estimated if you approve all</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-icon" style="background-color: rgba(232, 155, 79, 0.1);">
+                                <svg width="24" height="24" fill="none" stroke="#E89B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                                </svg>
+                            </div>
+                            <div class="metric-label" th:text="#{liq.kpi.units}">Surplus units</div>
+                            <div class="metric-value" style="color: #E89B4F;" id="kpi-unidades">–</div>
+                            <div class="metric-change" th:text="#{liq.kpi.units.desc}">Won't sell in time</div>
+                        </div>
+                    </div>
+
+                    <div class="lq-toolbar">
+                        <div class="lq-tabs" role="tablist">
+                            <button type="button" class="lq-tab active" data-estado="PENDIENTE" role="tab">
+                                <span th:text="#{liq.tab.pending}">Pending</span><span class="lq-count" id="count-PENDIENTE">0</span>
+                            </button>
+                            <button type="button" class="lq-tab" data-estado="APROBADA" role="tab">
+                                <span th:text="#{liq.tab.approved}">Approved</span><span class="lq-count" id="count-APROBADA">0</span>
+                            </button>
+                            <button type="button" class="lq-tab" data-estado="RECHAZADA" role="tab">
+                                <span th:text="#{liq.tab.rejected}">Rejected</span><span class="lq-count" id="count-RECHAZADA">0</span>
+                            </button>
+                        </div>
+                        <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                            <div class="lq-chips" id="liq-chips"></div>
+                            <select id="liq-sort" class="lq-sort">
+                                <option value="evitada" th:text="#{liq.sort.saved}">Highest loss avoided</option>
+                                <option value="urgencia" th:text="#{liq.sort.urgency}">Most urgent first</option>
+                                <option value="riesgo" th:text="#{liq.sort.risk}">Highest value at risk</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lq-list" id="liq-list">
+                    <div class="lq-skeleton"></div>
+                    <div class="lq-skeleton"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Confirmación -->
+    <div class="lq-modal-backdrop" id="liq-modal" role="dialog" aria-modal="true" aria-labelledby="liq-modal-title">
+        <div class="lq-modal">
+            <h3 id="liq-modal-title"></h3>
+            <p id="liq-modal-text"></p>
+            <div class="lq-modal-summary" id="liq-modal-summary"></div>
+            <div class="lq-modal-actions">
+                <button type="button" class="button secondary" id="liq-modal-cancel" th:text="#{common.cancel}">Cancel</button>
+                <button type="button" class="button" id="liq-modal-confirm"></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="lq-toasts" id="liq-toasts" aria-live="polite"></div>
+
+    <script th:inline="javascript">
+        // Español se muestra con formato argentino ($ 1.234), igual que el resto de la farmacia.
+        const LOCALE = (l => l.startsWith('es') ? 'es-AR' : l)(/*[[${#locale.toLanguageTag()}]]*/ 'es');
+        const MSG = {
+            notice: /*[[#{liq.notice}]]*/ '',
+            analyze: /*[[#{liq.analyze}]]*/ 'Analyze now',
+            analyzing: /*[[#{liq.analyzing}]]*/ 'Analyzing...',
+            lastRun: /*[[#{liq.last.run}]]*/ 'Last analysis: {0}',
+            neverRun: /*[[#{liq.never.run}]]*/ 'Not analyzed yet',
+            all: /*[[#{liq.filter.all}]]*/ 'All',
+            action: {
+                PROMOCION: /*[[#{liq.action.PROMOCION}]]*/ 'Promotion',
+                DEVOLUCION: /*[[#{liq.action.DEVOLUCION}]]*/ 'Return',
+                BAJA: /*[[#{liq.action.BAJA}]]*/ 'Write-off'
+            },
+            batch: /*[[#{liq.batch}]]*/ 'Batch #{0}',
+            expiresIn: /*[[#{liq.expires.in}]]*/ 'Expires in {0} days',
+            expiresToday: /*[[#{liq.expires.today}]]*/ 'Expires today',
+            expiresTomorrow: /*[[#{liq.expires.tomorrow}]]*/ 'Expires tomorrow',
+            expiredAgo: /*[[#{liq.expired.ago}]]*/ 'Expired {0} days ago',
+            savedLabel: /*[[#{liq.saved.label}]]*/ 'Loss avoided',
+            savedNone: /*[[#{liq.saved.none}]]*/ 'No recovery',
+            savedNoCost: /*[[#{liq.saved.nocost}]]*/ 'No cost on file',
+            riskSub: /*[[#{liq.risk.sub}]]*/ 'of {0} at risk',
+            projection: /*[[#{liq.projection}]]*/ 'Batch projection',
+            sold: /*[[#{liq.sold}]]*/ '~{0} u will sell',
+            left: /*[[#{liq.left}]]*/ '{0} u left over',
+            demand: /*[[#{liq.demand}]]*/ 'Demand',
+            demandValue: /*[[#{liq.demand.value}]]*/ '{0} u/day',
+            stock: /*[[#{liq.stock}]]*/ 'Batch stock',
+            unitCost: /*[[#{liq.unit.cost}]]*/ 'Unit cost',
+            proposal: /*[[#{liq.proposal}]]*/ 'Proposal',
+            unitsApprox: /*[[#{liq.units.approx}]]*/ '~{0} u',
+            returnDetail: /*[[#{liq.return.detail}]]*/ '',
+            discardExpired: /*[[#{liq.discard.expired}]]*/ '',
+            discardDetail: /*[[#{liq.discard.detail}]]*/ '',
+            why: /*[[#{liq.why}]]*/ 'Why this proposal?',
+            generated: /*[[#{liq.generated}]]*/ 'Proposed on {0}',
+            resolved: {
+                APROBADA: /*[[#{liq.resolved.APROBADA}]]*/ 'Approved by {0} on {1}',
+                RECHAZADA: /*[[#{liq.resolved.RECHAZADA}]]*/ 'Rejected by {0} on {1}'
+            },
+            estado: {
+                APROBADA: /*[[#{liq.state.APROBADA}]]*/ 'Approved',
+                RECHAZADA: /*[[#{liq.state.RECHAZADA}]]*/ 'Rejected'
+            },
+            approve: /*[[#{liq.approve}]]*/ 'Approve',
+            reject: /*[[#{liq.reject}]]*/ 'Reject',
+            modalApproveTitle: /*[[#{liq.modal.approve.title}]]*/ '',
+            modalRejectTitle: /*[[#{liq.modal.reject.title}]]*/ '',
+            modalApproveText: /*[[#{liq.modal.approve.text}]]*/ '',
+            modalRejectText: /*[[#{liq.modal.reject.text}]]*/ '',
+            toastApproved: /*[[#{liq.toast.approved}]]*/ 'Proposal approved',
+            toastRejected: /*[[#{liq.toast.rejected}]]*/ 'Proposal rejected',
+            toastAnalyzed: /*[[#{liq.toast.analyzed}]]*/ '',
+            toastConflict: /*[[#{liq.toast.conflict}]]*/ '',
+            toastError: /*[[#{liq.toast.error}]]*/ '',
+            emptyPendingTitle: /*[[#{liq.empty.pending.title}]]*/ '',
+            emptyPendingText: /*[[#{liq.empty.pending.text}]]*/ '',
+            emptyResolvedTitle: /*[[#{liq.empty.resolved.title}]]*/ '',
+            emptyResolvedText: /*[[#{liq.empty.resolved.text}]]*/ '',
+            emptyFiltered: /*[[#{liq.empty.filtered}]]*/ '',
+            forbiddenTitle: /*[[#{liq.forbidden.title}]]*/ '',
+            forbiddenText: /*[[#{liq.forbidden.text}]]*/ '',
+            errorLoad: /*[[#{liq.error.load}]]*/ '',
+            retry: /*[[#{liq.retry}]]*/ 'Retry'
+        };
+
+        const ICONS = {
+            PROMOCION: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line>',
+            DEVOLUCION: '<polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path>',
+            BAJA: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>',
+            check: '<polyline points="20 6 9 17 4 12"></polyline>',
+            x: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
+            chevron: '<polyline points="9 18 15 12 9 6"></polyline>',
+            calendar: '<rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+            truck: '<rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle>',
+            box: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>',
+            info: '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>',
+            lock: '<rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>',
+            ok: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>'
+        };
+
+        const state = { estado: 'PENDIENTE', accion: '', orden: 'evitada', items: [], resumen: null };
+
+        // ---------- utilidades ----------
+        function esc(value) {
+            return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        function fmt(template, ...args) {
+            return args.reduce((s, a, i) => s.split('{' + i + '}').join(a), template);
+        }
+        function icon(name, size = 16) {
+            return `<svg width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">${ICONS[name]}</svg>`;
+        }
+        const money = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'ARS', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
+        const moneyExact = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'ARS', currencyDisplay: 'narrowSymbol', minimumFractionDigits: 2 });
+        const moneyCompact = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'ARS', currencyDisplay: 'narrowSymbol', notation: 'compact', maximumFractionDigits: 1 });
+        const num = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+        const dayMonth = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
+        const fullDate = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+        const dateTime = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: LOCALE.startsWith('es') ? 'h23' : 'h12' });
+
+        function parseDate(s) {           // 'yyyy-MM-dd' como fecha local
+            if (!s) return null;
+            const [y, m, d] = s.substring(0, 10).split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+        function parseDateTime(s) {       // 'yyyy-MM-dd HH:mm:ss' (hora local de la farmacia)
+            if (!s) return null;
+            const [d, t = '00:00:00'] = s.replace('T', ' ').split(' ');
+            const [y, m, day] = d.split('-').map(Number);
+            const [hh, mm] = t.split(':').map(Number);
+            return new Date(y, m - 1, day, hh || 0, mm || 0);
+        }
+        function money0(v) { return v == null ? '—' : money.format(v); }
+        // Indicadores: cifras grandes abreviadas ($10,3 M) con el valor exacto en el tooltip.
+        function kpiMoney(id, v) {
+            const el = document.getElementById(id);
+            el.textContent = v == null ? '—' : (Math.abs(v) >= 1e6 ? moneyCompact.format(v) : money.format(v));
+            el.title = v == null ? '' : money.format(v);
+        }
+
+        function toast(text, isError = false) {
+            const el = document.createElement('div');
+            el.className = 'lq-toast' + (isError ? ' error' : '');
+            el.innerHTML = icon(isError ? 'info' : 'check') + `<span>${esc(text)}</span>`;
+            document.getElementById('liq-toasts').appendChild(el);
+            setTimeout(() => el.remove(), 4500);
+        }
+
+        // Días hasta el vencimiento contados desde hoy (no desde la fecha de la propuesta).
+        function diasHasta(fecha) {
+            const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+            return Math.round((parseDate(fecha) - hoy) / 86400000);
+        }
+        function diasTexto(d) {
+            if (d < 0) return fmt(MSG.expiredAgo, Math.abs(d));
+            if (d === 0) return MSG.expiresToday;
+            if (d === 1) return MSG.expiresTomorrow;
+            return fmt(MSG.expiresIn, d);
+        }
+        function diasBadge(d) {
+            return d <= 7 ? 'danger' : d <= 30 ? 'warning' : 'info';
+        }
+
+        // ---------- datos ----------
+        async function cargarResumen() {
+            const r = await fetch('/api/liquidaciones/resumen');
+            if (r.status === 403) throw Object.assign(new Error('forbidden'), { forbidden: true });
+            if (!r.ok) throw new Error('resumen ' + r.status);
+            state.resumen = await r.json();
+            pintarResumen();
+            if (window.refreshLiquidacionesBadge) window.refreshLiquidacionesBadge();
+        }
+
+        async function cargarLista() {
+            const r = await fetch('/api/liquidaciones?estado=' + state.estado);
+            if (r.status === 403) throw Object.assign(new Error('forbidden'), { forbidden: true });
+            if (!r.ok) throw new Error('lista ' + r.status);
+            state.items = await r.json();
+            pintarChips();
+            pintarLista();
+        }
+
+        async function cargarTodo() {
+            try {
+                await Promise.all([cargarResumen(), cargarLista()]);
+                document.getElementById('liq-admin').style.display = '';
+                document.getElementById('liq-header-actions').style.display = 'flex';
+            } catch (e) {
+                if (e.forbidden) { pintarEstado('lock', MSG.forbiddenTitle, MSG.forbiddenText); return; }
+                console.error(e);
+                pintarEstado('lock', MSG.errorLoad, '', true);
+            }
+        }
+
+        // ---------- render ----------
+        function pintarResumen() {
+            const r = state.resumen;
+            document.getElementById('liq-notice-text').innerHTML = fmt(MSG.notice, r.diasHorizonte);
+            document.getElementById('kpi-pendientes').textContent = r.pendientes;
+            kpiMoney('kpi-riesgo', r.valorEnRiesgo);
+            kpiMoney('kpi-evitada', r.perdidaEvitada);
+            document.getElementById('kpi-unidades').textContent = num.format(r.unidadesSobrantes);
+            document.getElementById('count-PENDIENTE').textContent = r.pendientes;
+            document.getElementById('count-APROBADA').textContent = r.aprobadas;
+            document.getElementById('count-RECHAZADA').textContent = r.rechazadas;
+            const last = parseDateTime(r.ultimaGeneracion);
+            document.getElementById('liq-last-run').textContent = last ? fmt(MSG.lastRun, dateTime.format(last)) : MSG.neverRun;
+        }
+
+        function pintarChips() {
+            const counts = { PROMOCION: 0, DEVOLUCION: 0, BAJA: 0 };
+            state.items.forEach(p => counts[p.accion]++);
+            const chip = (accion, label, n) => `
+                <button type="button" class="lq-chip ${accion ? 'lq-accion-' + accion.toLowerCase() : ''} ${state.accion === accion ? 'active' : ''}" data-accion="${accion}">
+                    ${accion ? '<span class="lq-dot"></span>' : ''}${esc(label)} <span class="lq-count">${n}</span>
+                </button>`;
+            document.getElementById('liq-chips').innerHTML =
+                chip('', MSG.all, state.items.length) +
+                ['PROMOCION', 'DEVOLUCION', 'BAJA'].map(a => chip(a, MSG.action[a], counts[a])).join('');
+        }
+
+        function ordenar(items) {
+            const v = x => (x == null ? -Infinity : Number(x));
+            const sorted = [...items];
+            
+            const urg = (a, b) => String(a.fechaVencimiento).localeCompare(String(b.fechaVencimiento));
+            if (state.orden === 'urgencia') sorted.sort(urg);
+            if (state.orden === 'evitada') sorted.sort((a, b) => (v(b.perdidaEvitada) - v(a.perdidaEvitada)) || urg(a, b));
+            if (state.orden === 'riesgo') sorted.sort((a, b) => (v(b.valorSobrante) - v(a.valorSobrante)) || urg(a, b));
+            return sorted;
+        }
+
+        function pintarLista() {
+            const list = document.getElementById('liq-list');
+            const items = ordenar(state.items.filter(p => !state.accion || p.accion === state.accion));
+            if (state.items.length === 0) {
+                return state.estado === 'PENDIENTE'
+                    ? pintarEstado('ok', MSG.emptyPendingTitle, fmt(MSG.emptyPendingText, state.resumen ? state.resumen.diasHorizonte : 30))
+                    : pintarEstado('ok', MSG.emptyResolvedTitle, MSG.emptyResolvedText);
+            }
+            if (items.length === 0) {
+                list.innerHTML = `<div class="lq-state"><p style="margin: 0 auto;">${esc(MSG.emptyFiltered)}</p></div>`;
+                return;
+            }
+            list.innerHTML = items.map(tarjeta).join('');
+        }
+
+        function pintarEstado(kind, title, text, retry = false) {
+            const showAnalyze = kind === 'ok' && state.estado === 'PENDIENTE';
+            document.getElementById('liq-list').innerHTML = `
+                <div class="lq-state">
+                    <div class="lq-state-icon ${kind === 'lock' ? 'lock' : ''}">${icon(kind, 26)}</div>
+                    <h3>${esc(title)}</h3>
+                    ${text ? `<p>${esc(text)}</p>` : ''}
+                    ${retry ? `<button type="button" class="button secondary" onclick="cargarTodo()">${esc(MSG.retry)}</button>` : ''}
+                    ${showAnalyze ? `<button type="button" class="button secondary" onclick="analizar()">${esc(MSG.analyze)}</button>` : ''}
+                </div>`;
+        }
+
+        function tarjeta(p) {
+            const a = p.accion;
+            const stock = Math.max(p.stockLote, 1);
+            const pctSold = Math.min(100, (p.unidadesVendibles / stock) * 100);
+            const pctLeft = Math.min(100 - pctSold, (p.unidadesSobrantes / stock) * 100);
+            const vence = parseDate(p.fechaVencimiento);
+            const dias = vence ? diasHasta(p.fechaVencimiento) : p.diasParaVencer;
+
+            let impacto;
+            if (p.perdidaEvitada == null) {
+                impacto = `<div class="lq-impact-value muted">${esc(MSG.savedNoCost)}</div>`;
+            } else if (Number(p.perdidaEvitada) <= 0) {
+                impacto = `<div class="lq-impact-value muted">${esc(MSG.savedNone)}</div>`;
+            } else {
+                impacto = `<div class="lq-impact-value">${money0(p.perdidaEvitada)}</div>`;
+            }
+            const riesgo = p.valorSobrante != null ? `<div class="lq-impact-sub">${esc(fmt(MSG.riskSub, money0(p.valorSobrante)))}</div>` : '';
+
+            let propuesta;
+            if (a === 'PROMOCION' && p.tramos && p.tramos.length) {
+                propuesta = `<div class="lq-steps">${p.tramos.map(t => `
+                    <div class="lq-step">
+                        <div class="lq-step-off">−${Math.round(t.descuento * 100)}%</div>
+                        <div class="lq-step-dates">${esc(dayMonth.format(parseDate(t.desde)))} – ${esc(dayMonth.format(parseDate(t.hasta)))}</div>
+                        <div class="lq-step-units">${esc(fmt(MSG.unitsApprox, num.format(t.unidades)))}</div>
+                    </div>`).join('')}</div>`;
+            } else if (a === 'DEVOLUCION') {
+                const prov = p.proveedorNombre || '—';
+                propuesta = `<div class="lq-detail-box">${icon('truck', 18)}<div>${fmt(MSG.returnDetail, num.format(p.unidadesSobrantes), esc(prov), money0(p.perdidaEvitada))}</div></div>`;
+            } else {
+                const txt = p.diasParaVencer <= 0 ? MSG.discardExpired : MSG.discardDetail;
+                propuesta = `<div class="lq-detail-box">${icon('BAJA', 18)}<div>${fmt(txt, num.format(p.unidadesSobrantes))}</div></div>`;
+            }
+
+            let pie;
+            if (p.estado === 'PENDIENTE') {
+                const gen = parseDateTime(p.fechaGeneracion);
+                pie = `<span class="lq-foot-note">${gen ? esc(fmt(MSG.generated, dateTime.format(gen))) : ''}</span>
+                    <div class="lq-actions">
+                        <button type="button" class="button secondary small" onclick="confirmar(${p.id}, 'rechazar')">${icon('x', 14)}${esc(MSG.reject)}</button>
+                        <button type="button" class="button success small" onclick="confirmar(${p.id}, 'aprobar')">${icon('check', 14)}${esc(MSG.approve)}</button>
+                    </div>`;
+            } else {
+                const res = parseDateTime(p.fechaResolucion);
+                const tpl = MSG.resolved[p.estado] || '{0} {1}';
+                pie = `<span class="lq-foot-note">${esc(fmt(tpl, p.resueltoPor || '—', res ? dateTime.format(res) : '—'))}</span>
+                    <span class="badge ${p.estado === 'APROBADA' ? 'success' : 'neutral'}">${esc(MSG.estado[p.estado] || p.estado)}</span>`;
+            }
+
+            return `
+            <article class="lq-card lq-accion-${a.toLowerCase()}" id="liq-${p.id}">
+                <div class="lq-card-head">
+                    <div>
+                        <div class="lq-title-row">
+                            <span class="lq-product">${esc(p.productoNombre)}</span>
+                            <span class="lq-accion-badge">${icon(a, 13)}${esc(MSG.action[a])}</span>
+                        </div>
+                        <div class="lq-meta">
+                            <span>${icon('box', 14)}${esc(fmt(MSG.batch, p.loteId))}</span>
+                            <span>${icon('calendar', 14)}${esc(vence ? fullDate.format(vence) : '—')}</span>
+                            <span class="badge ${diasBadge(dias)}">${esc(diasTexto(dias))}</span>
+                        </div>
+                    </div>
+                    <div class="lq-impact">
+                        <div class="lq-impact-label">${esc(MSG.savedLabel)}</div>
+                        ${impacto}${riesgo}
+                    </div>
+                </div>
+
+                <div class="lq-body">
+                    <div>
+                        <div class="lq-section-label">${esc(MSG.projection)}</div>
+                        <div class="lq-bar" role="img" aria-label="${esc(fmt(MSG.sold, p.unidadesVendibles))}, ${esc(fmt(MSG.left, p.unidadesSobrantes))}">
+                            <div class="lq-bar-sold" style="width: ${pctSold}%"></div>
+                            <div class="lq-bar-left" style="width: ${pctLeft}%"></div>
+                        </div>
+                        <div class="lq-legend">
+                            <span><i style="background: var(--success)"></i>${esc(fmt(MSG.sold, num.format(p.unidadesVendibles)))}</span>
+                            <span><i style="background: var(--warning)"></i>${esc(fmt(MSG.left, num.format(p.unidadesSobrantes)))}</span>
+                        </div>
+                        <div class="lq-stats">
+                            <div class="lq-stat"><div class="lq-stat-label">${esc(MSG.demand)}</div><div class="lq-stat-value">${esc(fmt(MSG.demandValue, num.format(p.demandaDiaria)))}</div></div>
+                            <div class="lq-stat"><div class="lq-stat-label">${esc(MSG.stock)}</div><div class="lq-stat-value">${num.format(p.stockLote)} u</div></div>
+                            <div class="lq-stat"><div class="lq-stat-label">${esc(MSG.unitCost)}</div><div class="lq-stat-value">${p.costoUnitario == null ? '—' : esc(moneyExact.format(p.costoUnitario))}</div></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="lq-section-label">${esc(MSG.proposal)}</div>
+                        ${propuesta}
+                        <details class="lq-why">
+                            <summary>${icon('chevron', 14)}${esc(MSG.why)}</summary>
+                            <p>${esc(p.motivo)}</p>
+                        </details>
+                    </div>
+                </div>
+
+                <div class="lq-foot">${pie}</div>
+            </article>`;
+        }
+
+        // ---------- acciones ----------
+        let pendiente = null;
+
+        function confirmar(id, accion) {
+            const p = state.items.find(x => x.id === id);
+            if (!p) return;
+            pendiente = { id, accion };
+            const aprobar = accion === 'aprobar';
+            document.getElementById('liq-modal-title').textContent = aprobar ? MSG.modalApproveTitle : MSG.modalRejectTitle;
+            document.getElementById('liq-modal-text').textContent = aprobar ? MSG.modalApproveText : MSG.modalRejectText;
+            document.getElementById('liq-modal-summary').innerHTML =
+                `<strong>${esc(p.productoNombre)}</strong> · ${esc(fmt(MSG.batch, p.loteId))}<br>` +
+                `${esc(MSG.action[p.accion])} · ${esc(fmt(MSG.left, num.format(p.unidadesSobrantes)))}` +
+                (p.perdidaEvitada != null && Number(p.perdidaEvitada) > 0 ? ` · ${esc(MSG.savedLabel)}: ${money0(p.perdidaEvitada)}` : '');
+            const btn = document.getElementById('liq-modal-confirm');
+            btn.className = 'button ' + (aprobar ? 'success' : 'danger');
+            btn.textContent = aprobar ? MSG.approve : MSG.reject;
+            btn.disabled = false;
+            document.getElementById('liq-modal').classList.add('open');
+            btn.focus();
+        }
+
+        function cerrarModal() {
+            document.getElementById('liq-modal').classList.remove('open');
+            pendiente = null;
+        }
+
+        async function ejecutarConfirmado() {
+            if (!pendiente) return;
+            const { id, accion } = pendiente;
+            const btn = document.getElementById('liq-modal-confirm');
+            btn.disabled = true;
+            try {
+                const r = await fetch(`/api/liquidaciones/${id}/${accion}`, { method: 'POST' });
+                cerrarModal();
+                if (r.status === 409) { toast(MSG.toastConflict, true); }
+                else if (!r.ok) { toast(MSG.toastError, true); return; }
+                else { toast(accion === 'aprobar' ? MSG.toastApproved : MSG.toastRejected); }
+                const card = document.getElementById('liq-' + id);
+                if (card) card.classList.add('leaving');
+                setTimeout(() => {
+                    state.items = state.items.filter(x => x.id !== id);
+                    pintarChips();
+                    pintarLista();
+                }, 300);
+                cargarResumen().catch(console.error);
+            } catch (e) {
+                console.error(e);
+                cerrarModal();
+                toast(MSG.toastError, true);
+            }
+        }
+
+        async function analizar() {
+            const btn = document.getElementById('liq-analyze');
+            const ic = document.getElementById('liq-analyze-icon');
+            btn.disabled = true;
+            ic.classList.add('lq-spin');
+            document.getElementById('liq-analyze-text').textContent = MSG.analyzing;
+            try {
+                const r = await fetch('/api/liquidaciones/generar', { method: 'POST' });
+                if (!r.ok) throw new Error('generar ' + r.status);
+                const res = await r.json();
+                toast(fmt(MSG.toastAnalyzed, res.lotesEvaluados, res.propuestasGuardadas));
+                await cargarTodo();
+            } catch (e) {
+                console.error(e);
+                toast(MSG.toastError, true);
+            } finally {
+                btn.disabled = false;
+                ic.classList.remove('lq-spin');
+                document.getElementById('liq-analyze-text').textContent = MSG.analyze;
+            }
+        }
+
+        // ---------- eventos ----------
+        document.querySelectorAll('.lq-tab').forEach(tab => tab.addEventListener('click', async () => {
+            document.querySelectorAll('.lq-tab').forEach(t => t.classList.toggle('active', t === tab));
+            state.estado = tab.dataset.estado;
+            state.accion = '';
+            document.getElementById('liq-list').innerHTML = '<div class="lq-skeleton"></div>';
+            try { await cargarLista(); } catch (e) { console.error(e); pintarEstado('lock', MSG.errorLoad, '', true); }
+        }));
+        document.getElementById('liq-chips').addEventListener('click', e => {
+            const chip = e.target.closest('.lq-chip');
+            if (!chip) return;
+            state.accion = chip.dataset.accion;
+            pintarChips();
+            pintarLista();
+        });
+        document.getElementById('liq-sort').addEventListener('change', e => { state.orden = e.target.value; pintarLista(); });
+        document.getElementById('liq-analyze').addEventListener('click', analizar);
+        document.getElementById('liq-modal-cancel').addEventListener('click', cerrarModal);
+        document.getElementById('liq-modal-confirm').addEventListener('click', ejecutarConfirmado);
+        document.getElementById('liq-modal').addEventListener('click', e => { if (e.target.id === 'liq-modal') cerrarModal(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModal(); });
+
+        cargarTodo();
+    </script>
+    <script src="/js/session.js"></script>
+</body>
+</html>

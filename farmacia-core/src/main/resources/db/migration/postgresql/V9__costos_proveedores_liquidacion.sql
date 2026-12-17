@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS liquidacion_propuesta (
   valor_sobrante           NUMERIC(14,2),
   accion                   VARCHAR(20) NOT NULL CHECK (accion IN ('PROMOCION','DEVOLUCION','BAJA')),
   detalle_accion           TEXT,
+  plan_promocion           TEXT,             -- tramos: descuento|desde|hasta|unidades;...
   proveedor_id             INTEGER,
   motivo                   TEXT NOT NULL,
   perdida_evitada          NUMERIC(14,2),

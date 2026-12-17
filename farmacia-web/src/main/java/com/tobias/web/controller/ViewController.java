@@ -40,4 +40,9 @@ public class ViewController {
     public String vencimientos() {
         return "vencimientos";
     }
+
+    @GetMapping("/liquidaciones")
+    public String liquidaciones() {
+        return "liquidaciones";
+    }
 }

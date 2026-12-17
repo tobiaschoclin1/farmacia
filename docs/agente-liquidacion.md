@@ -39,9 +39,20 @@ si solo descuenta unidades que se iban a vender igual; en ese caso no se propone
 | `farmacia.liquidacion.scheduler.enabled` | `LIQUIDACION_SCHEDULER_ENABLED` | true |
 | `farmacia.liquidacion.scheduler.cron` | | `0 0 6 * * *` (06:00 Buenos Aires) |
 
+## Pantalla
+
+- **Liquidaciones** (`/liquidaciones`), en el menú Gestión, visible solo para administradores, con contador de pendientes.
+  Indicadores (pendientes, valor en riesgo, pérdida evitada, unidades sobrantes), pestañas Pendientes / Aprobadas /
+  Rechazadas, filtro por acción, orden, y una tarjeta por propuesta: proyección de ventas del lote, plan de descuentos
+  por tramos, devolución o baja, y el motivo del agente. Aprobar y rechazar piden confirmación.
+- **Dashboard**: aviso con la cantidad de propuestas pendientes y la pérdida evitada, con botón "Revisar".
+- Textos en español e inglés (`liq.*` en `messages*.properties`).
+
 ## API (solo rol `ADMINISTRADOR`)
 
-- `GET /api/liquidaciones`: propuestas `PENDIENTE`.
+- `GET /api/liquidaciones`: propuestas `PENDIENTE`. Con `?estado=APROBADA|RECHAZADA|EJECUTADA`, el historial.
+- `GET /api/liquidaciones/resumen`: totales para el tablero y el menú.
+- `POST /api/liquidaciones/generar`: corre el análisis ahora (solo crea o actualiza propuestas pendientes).
 - `POST /api/liquidaciones/{id}/aprobar` y `POST /api/liquidaciones/{id}/rechazar`:
   200 con la propuesta, 403 si no es admin, 404 si no existe, 409 si ya no está pendiente.
 
