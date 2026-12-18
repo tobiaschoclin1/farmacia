@@ -29,3 +29,24 @@ DELETE FROM stock_lote;
 INSERT INTO stock_lote (lote_id, cantidad_base) SELECT lote_id, cantidad_base FROM stock_lote_consolidado;
 DROP TABLE stock_lote_consolidado;
 CREATE UNIQUE INDEX IF NOT EXISTS ux_stock_lote_lote ON stock_lote(lote_id);
+
+-- Usuarios igual que en PostgreSQL (V7): google_id y contraseña opcional para cuentas de Google.
+-- SQLite no puede quitar un NOT NULL con ALTER, así que se recrea la tabla conservando los datos.
+CREATE TABLE usuarios_nueva (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    password TEXT,
+    rol TEXT NOT NULL DEFAULT 'USUARIO',
+    activo INTEGER NOT NULL DEFAULT 1,
+    fecha_creacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ultimo_acceso TIMESTAMP,
+    google_id TEXT
+);
+INSERT INTO usuarios_nueva (id, nombre, email, password, rol, activo, fecha_creacion, ultimo_acceso)
+  SELECT id, nombre, email, password, rol, activo, fecha_creacion, ultimo_acceso FROM usuarios;
+DROP TABLE usuarios;
+ALTER TABLE usuarios_nueva RENAME TO usuarios;
+CREATE INDEX IF NOT EXISTS idx_usuarios_email ON usuarios(email);
+CREATE INDEX IF NOT EXISTS idx_usuarios_rol ON usuarios(rol);
+CREATE INDEX IF NOT EXISTS idx_usuarios_google_id ON usuarios(google_id);

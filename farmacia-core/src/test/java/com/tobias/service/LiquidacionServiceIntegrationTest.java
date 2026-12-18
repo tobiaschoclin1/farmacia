@@ -56,6 +56,44 @@ abstract class LiquidacionServiceIntegrationTest {
     }
   }
 
+  /** Entrada con costo y proveedor + salida FEFO que no toca lotes vencidos (ambas bases). */
+  @Test
+  void entradaConCostoYSalidaFefoSinVencidos() throws Exception {
+    LocalDate hoy = LocalDate.now();
+    int productoId, vencidoId;
+    try (Connection c = cp.get()) {
+      productoId = insertar(c, "INSERT INTO productos (codigo_barra, nombre) VALUES (?, ?)", "TEST-STK-1", "Producto test stock");
+      vencidoId = insertar(c, "INSERT INTO lotes (producto_id, fecha_lote, fecha_vencimiento) VALUES (?,?,?)",
+          productoId, fecha(hoy.minusDays(60)), fecha(hoy.minusDays(1)));
+      insertar(c, "INSERT INTO stock_lote (lote_id, cantidad_base) VALUES (?, ?)", vencidoId, 100);
+    }
+    StockService stock = new StockService(cp);
+    LocalDate venc = hoy.plusDays(90);
+    stock.registrarEntrada("test", List.of(
+        new com.tobias.model.EntradaItem(productoId, "", hoy, venc, 10, new BigDecimal("100"), 1)));
+    // segundo ingreso al mismo lote a otro costo: promedio ponderado (10*100 + 30*200) / 40 = 175
+    stock.registrarEntrada("test", List.of(
+        new com.tobias.model.EntradaItem(productoId, "", hoy, venc, 30, new BigDecimal("200"), null)));
+
+    int loteNuevo;
+    try (Connection c = cp.get()) {
+      loteNuevo = scalar(c, "SELECT id FROM lotes WHERE producto_id = ? AND id <> ?", productoId, vencidoId);
+      assertEquals(40, scalar(c, "SELECT cantidad_base FROM stock_lote WHERE lote_id = ?", loteNuevo));
+      assertEquals(175, scalar(c, "SELECT CAST(costo_unitario AS INTEGER) FROM lotes WHERE id = ?", loteNuevo));
+      assertEquals(1, scalar(c, "SELECT proveedor_id FROM lotes WHERE id = ?", loteNuevo));
+      assertEquals(2, scalar(c, "SELECT COUNT(*) FROM movimientos_stock WHERE producto_id = ? AND tipo = 'ENTRADA'", productoId));
+    }
+
+    // 140 en total, pero 100 están vencidas: solo hay 40 despachables
+    assertThrows(IllegalStateException.class, () -> stock.previewSalidaFefo(productoId, 41));
+    stock.registrarSalidaFefo("test", productoId, 25, "Venta");
+    try (Connection c = cp.get()) {
+      assertEquals(15, scalar(c, "SELECT cantidad_base FROM stock_lote WHERE lote_id = ?", loteNuevo));
+      assertEquals(100, scalar(c, "SELECT cantidad_base FROM stock_lote WHERE lote_id = ?", vencidoId));
+      assertEquals(1, scalar(c, "SELECT COUNT(*) FROM movimientos_stock WHERE producto_id = ? AND tipo = 'SALIDA'", productoId));
+    }
+  }
+
   @Test
   void generaListaYApruebaSinTocarStock() throws Exception {
     LocalDate hoy = LocalDate.now();

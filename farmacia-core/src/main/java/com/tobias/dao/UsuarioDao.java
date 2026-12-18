@@ -36,7 +36,8 @@ public class UsuarioDao {
             stmt.setString(4, usuario.getGoogleId());
             stmt.setString(5, usuario.getRol());
             stmt.setBoolean(6, usuario.getActivo());
-            stmt.setObject(7, usuario.getFechaCreacion());
+            com.tobias.util.DatabaseDialect.setTimestamp(conn, stmt, 7,
+                    usuario.getFechaCreacion() != null ? usuario.getFechaCreacion() : LocalDateTime.now());
 
             int affectedRows = stmt.executeUpdate();
 
@@ -118,7 +119,7 @@ public class UsuarioDao {
         try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
-            stmt.setObject(1, LocalDateTime.now());
+            com.tobias.util.DatabaseDialect.setTimestamp(conn, stmt, 1, LocalDateTime.now());
             stmt.setLong(2, id);
 
             stmt.executeUpdate();
@@ -195,16 +196,27 @@ public class UsuarioDao {
         usuario.setRol(rs.getString("rol"));
         usuario.setActivo(rs.getBoolean("activo"));
 
-        Timestamp fechaCreacionTimestamp = rs.getTimestamp("fecha_creacion");
-        if (fechaCreacionTimestamp != null) {
-            usuario.setFechaCreacion(fechaCreacionTimestamp.toLocalDateTime());
-        }
-
-        Timestamp ultimoAccesoTimestamp = rs.getTimestamp("ultimo_acceso");
-        if (ultimoAccesoTimestamp != null) {
-            usuario.setUltimoAcceso(ultimoAccesoTimestamp.toLocalDateTime());
-        }
+        usuario.setFechaCreacion(leerFechaHora(rs, "fecha_creacion"));
+        usuario.setUltimoAcceso(leerFechaHora(rs, "ultimo_acceso"));
 
         return usuario;
+    }
+
+    /** Lee fecha y hora tanto de PostgreSQL (TIMESTAMP) como de SQLite (texto o milisegundos). */
+    private static LocalDateTime leerFechaHora(ResultSet rs, String columna) throws SQLException {
+        Object v = rs.getObject(columna);
+        if (v == null) return null;
+        if (v instanceof Timestamp t) return t.toLocalDateTime();
+        if (v instanceof Number n) {
+            return LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(n.longValue()), java.time.ZoneId.systemDefault());
+        }
+        String s = v.toString().trim().replace('T', ' ');
+        try {
+            if (s.length() == 10) return java.time.LocalDate.parse(s).atStartOfDay();
+            return LocalDateTime.parse(s.length() > 19 ? s.substring(0, 19) : s,
+                    java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
     }
 }

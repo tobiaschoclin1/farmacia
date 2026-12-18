@@ -245,7 +245,7 @@ public class StockService {
     // Si no, comentá esto o ajustá los nombres.
     String ins = """
       INSERT INTO movimientos_stock(tipo, usuario, producto_id, lote_id, cantidad_base, motivo, fecha_hora)
-      VALUES (?, ?, ?, ?, ?, ?, DEFAULT)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
       """;
     try (PreparedStatement ps = c.prepareStatement(ins)) {
       ps.setString(1, tipo);
@@ -254,6 +254,8 @@ public class StockService {
       ps.setInt(4, loteId);
       ps.setInt(5, cantidadBase);
       ps.setString(6, motivo);
+      // Hora explícita: SQLite no acepta DEFAULT dentro de VALUES
+      DatabaseDialect.setTimestamp(c, ps, 7, java.time.LocalDateTime.now());
       ps.executeUpdate();
     } catch (SQLException e) {
       // Si la tabla no existe, ignoramos el movimiento (no rompemos la salida)
