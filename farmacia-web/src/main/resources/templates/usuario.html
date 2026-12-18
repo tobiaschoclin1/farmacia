@@ -55,6 +55,14 @@
                         </svg>
                         <span th:text="#{nav.vencimientos}">Expirations</span>
                     </a>
+                    <a href="/liquidaciones" class="nav-item" data-admin-only style="display: none;">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                        </svg>
+                        <span th:text="#{nav.liquidaciones}">Liquidations</span>
+                        <span class="nav-item-badge" data-liquidaciones-badge style="display: none;"></span>
+                    </a>
                 </div>
 
                 <div class="nav-section">
@@ -107,83 +115,76 @@
 
             <div class="main-content">
                 <div class="page-header">
-                    <h1 class="page-title" th:text="#{#locale.language == 'en' ? 'My Profile' : 'Mi Perfil'}">My Profile</h1>
-                    <p class="page-subtitle" th:text="#{#locale.language == 'en' ? 'Manage your personal information and preferences' : 'Gestiona tu información personal y preferencias'}">Manage your personal information and preferences</p>
+                    <h1 class="page-title" th:text="#{usuario.title}">My Profile</h1>
+                    <p class="page-subtitle" th:text="#{usuario.subtitle}">Manage your personal information and password</p>
                 </div>
 
                 <!-- Cabecera del perfil -->
                 <div class="profile-header">
-                    <div class="profile-avatar-large" id="profileAvatarLarge">TC</div>
+                    <div class="profile-avatar-large" id="profileAvatarLarge">·</div>
                     <div class="profile-info">
-                        <h2 id="profileName" th:text="#{profile.user}">User</h2>
-                        <p id="profileRole" th:text="#{common.loading}">Loading...</p>
+                        <h2 id="profileName" th:text="#{common.loading}">Loading...</h2>
+                        <p id="profileRole"></p>
                     </div>
                 </div>
 
-                <!-- Formulario de información personal -->
+                <!-- Información personal -->
                 <div class="card" style="margin-bottom: 20px;">
                     <div class="card-header">
                         <h3 class="card-title" th:text="#{usuario.section.personal}">Personal information</h3>
                     </div>
-
-                    <form id="profileForm" onsubmit="saveProfile(event)">
-                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;">
+                    <form id="profileForm">
+                        <div class="form-grid-2">
                             <div class="form-group">
-                                <label class="form-label" th:text="#{usuario.form.fullname}">Full name</label>
-                                <input type="text" class="form-input" id="nombre" value="" required>
+                                <label class="form-label" for="nombre" th:text="#{usuario.form.fullname}">Full name</label>
+                                <input type="text" class="form-input" id="nombre" maxlength="100" required>
                             </div>
-
                             <div class="form-group">
-                                <label class="form-label" th:text="#{usuario.form.email}">Email address</label>
-                                <input type="email" class="form-input" id="email" value="" required>
+                                <label class="form-label" for="email" th:text="#{usuario.form.email}">Email address</label>
+                                <input type="email" class="form-input" id="email" disabled>
+                                <small class="form-hint" th:text="#{usuario.form.email.hint}">The email is your login and cannot be changed.</small>
                             </div>
-
                             <div class="form-group">
-                                <label class="form-label" th:text="#{usuario.form.phone}">Phone</label>
-                                <input type="text" class="form-input" id="telefono" value="" th:placeholder="#{common.optional}">
+                                <label class="form-label" for="rol" th:text="#{usuario.form.role}">Role</label>
+                                <input type="text" class="form-input" id="rol" disabled>
                             </div>
-
                             <div class="form-group">
-                                <label class="form-label" th:text="#{usuario.form.role}">Role</label>
-                                <input type="text" class="form-input" id="rol" value="" disabled>
+                                <label class="form-label" for="acceso" th:text="#{usuario.form.access}">Sign-in method</label>
+                                <input type="text" class="form-input" id="acceso" disabled>
                             </div>
                         </div>
-
-                        <div style="margin-top: 24px; display: flex; gap: 12px;">
-                            <button type="submit" class="button" th:text="#{config.button.save}">Save changes</button>
-                            <button type="button" class="button ghost" onclick="resetForm()" th:text="#{common.cancel}">Cancel</button>
+                        <div class="form-actions">
+                            <button type="submit" class="button" id="saveProfileBtn" th:text="#{config.button.save}">Save changes</button>
+                            <button type="button" class="button ghost" id="resetProfileBtn" th:text="#{common.cancel}">Cancel</button>
                         </div>
                     </form>
                 </div>
 
-                <!-- Cambiar contraseña -->
+                <!-- Contraseña -->
                 <div class="card">
                     <div class="card-header">
-                        <h3 class="card-title" th:text="#{usuario.section.password}">Change password</h3>
+                        <h3 class="card-title" id="passwordTitle" th:text="#{usuario.section.password}">Change password</h3>
                     </div>
-
-                    <form id="passwordForm" onsubmit="changePassword(event)">
-                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;">
-                            <div class="form-group">
-                                <label class="form-label" th:text="#{usuario.form.current.password}">Current password</label>
-                                <input type="password" class="form-input" id="currentPassword" required>
+                    <p class="form-hint" id="passwordGoogleHint" style="display: none; margin-bottom: 16px;" th:text="#{usuario.password.google.hint}">Your account uses Google sign-in. You can set a password to also sign in with email.</p>
+                    <form id="passwordForm">
+                        <div class="form-grid-2">
+                            <div class="form-group" id="currentPasswordGroup">
+                                <label class="form-label" for="currentPassword" th:text="#{usuario.form.current.password}">Current password</label>
+                                <input type="password" class="form-input" id="currentPassword" autocomplete="current-password">
                             </div>
-
-                            <div></div>
-
+                            <div class="form-grid-spacer"></div>
                             <div class="form-group">
-                                <label class="form-label" th:text="#{usuario.form.new.password}">New password</label>
-                                <input type="password" class="form-input" id="newPassword" required minlength="8">
+                                <label class="form-label" for="newPassword" th:text="#{usuario.form.new.password}">New password</label>
+                                <input type="password" class="form-input" id="newPassword" required minlength="8" autocomplete="new-password">
+                                <small class="form-hint" th:text="#{usuario.password.min}">At least 8 characters.</small>
                             </div>
-
                             <div class="form-group">
-                                <label class="form-label" th:text="#{usuario.form.confirm.password}">Confirm new password</label>
-                                <input type="password" class="form-input" id="confirmPassword" required minlength="8">
+                                <label class="form-label" for="confirmPassword" th:text="#{usuario.form.confirm.password}">Confirm new password</label>
+                                <input type="password" class="form-input" id="confirmPassword" required minlength="8" autocomplete="new-password">
                             </div>
                         </div>
-
-                        <div style="margin-top: 24px;">
-                            <button type="submit" class="button warning" th:text="#{usuario.button.change.password}">Change password</button>
+                        <div class="form-actions">
+                            <button type="submit" class="button warning" id="changePasswordBtn" th:text="#{usuario.button.change.password}">Change password</button>
                         </div>
                     </form>
                 </div>
@@ -197,78 +198,108 @@
             user: /*[[#{profile.user}]]*/ 'User',
             profileSaved: /*[[#{usuario.alert.profile.saved}]]*/ 'Profile updated successfully',
             passwordMismatch: /*[[#{usuario.alert.password.mismatch}]]*/ 'Passwords do not match',
-            passwordChanged: /*[[#{usuario.alert.password.changed}]]*/ 'Password changed successfully'
+            passwordChanged: /*[[#{usuario.alert.password.changed}]]*/ 'Password changed successfully',
+            passwordSet: /*[[#{usuario.alert.password.set}]]*/ 'Password set successfully',
+            setPassword: /*[[#{usuario.section.password.set}]]*/ 'Set password',
+            accessGoogle: /*[[#{usuario.access.google}]]*/ 'Google',
+            accessPassword: /*[[#{usuario.access.password}]]*/ 'Email and password',
+            accessBoth: /*[[#{usuario.access.both}]]*/ 'Google and password',
+            genericError: /*[[#{usuario.alert.error}]]*/ 'Could not save the changes'
         };
-        // Cargar datos del usuario desde la sesión
-        function loadUserProfile() {
-            const user = getCurrentUser();
-            if (!user) return;
 
-            // Actualizar cabecera del perfil
-            const iniciales = user.nombre
-                ? user.nombre.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+        let perfil = null;
+
+        function iniciales(nombre) {
+            return nombre
+                ? nombre.trim().split(/\s+/).map(n => n[0]).join('').substring(0, 2).toUpperCase()
                 : 'U';
-
-            document.getElementById('profileAvatarLarge').textContent = iniciales;
-            document.getElementById('profileName').textContent = user.nombre || MSG.user;
-            document.getElementById('profileRole').textContent = user.rol || MSG.user;
-
-            // Llenar formulario
-            document.getElementById('nombre').value = user.nombre || '';
-            document.getElementById('email').value = user.email || '';
-            document.getElementById('rol').value = user.rol || '';
         }
 
-        function saveProfile(event) {
-            event.preventDefault();
+        async function loadUserProfile() {
+            // Datos frescos del servidor (no del caché de la sesión del navegador)
+            const res = await fetch('/api/auth/me');
+            const data = await res.json();
+            if (!data.authenticated) { window.location.href = '/login'; return; }
+            perfil = data.user;
 
-            const user = getCurrentUser();
-            if (!user) return;
+            document.getElementById('profileAvatarLarge').textContent = iniciales(perfil.nombre);
+            document.getElementById('profileName').textContent = perfil.nombre || MSG.user;
+            document.getElementById('profileRole').textContent = window.rolLabel(perfil.rol) + ' · ' + perfil.email;
+            document.getElementById('nombre').value = perfil.nombre || '';
+            document.getElementById('email').value = perfil.email || '';
+            document.getElementById('rol').value = window.rolLabel(perfil.rol);
+            document.getElementById('acceso').value = perfil.google
+                ? (perfil.tienePassword ? MSG.accessBoth : MSG.accessGoogle)
+                : MSG.accessPassword;
 
-            const formData = {
-                nombre: document.getElementById('nombre').value,
-                email: document.getElementById('email').value,
-                telefono: document.getElementById('telefono').value
-            };
-
-            // Actualizar datos en sessionStorage
-            user.nombre = formData.nombre;
-            user.email = formData.email;
-            sessionStorage.setItem('user', JSON.stringify(user));
-
-            console.log('Guardando perfil:', formData);
-            alert(MSG.profileSaved);
-
-            // Recargar datos
-            loadUserProfile();
+            // Cuenta solo con Google: no hay contraseña actual que pedir
+            const sinPassword = !perfil.tienePassword;
+            document.getElementById('currentPasswordGroup').style.display = sinPassword ? 'none' : '';
+            document.getElementById('currentPassword').required = !sinPassword;
+            document.getElementById('passwordGoogleHint').style.display = sinPassword ? '' : 'none';
+            if (sinPassword) {
+                document.getElementById('passwordTitle').textContent = MSG.setPassword;
+                document.getElementById('changePasswordBtn').textContent = MSG.setPassword;
+            }
         }
 
-        function changePassword(event) {
+        async function enviar(url, method, body) {
+            const res = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || MSG.genericError);
+            return data;
+        }
+
+        document.getElementById('profileForm').addEventListener('submit', async (event) => {
             event.preventDefault();
+            const btn = document.getElementById('saveProfileBtn');
+            btn.disabled = true;
+            try {
+                await enviar('/api/auth/perfil', 'PUT', { nombre: document.getElementById('nombre').value });
+                await window.refreshCurrentUser();
+                await loadUserProfile();
+                window.notify(MSG.profileSaved);
+            } catch (e) {
+                window.notify(e.message, true);
+            } finally {
+                btn.disabled = false;
+            }
+        });
 
-            const newPassword = document.getElementById('newPassword').value;
-            const confirmPassword = document.getElementById('confirmPassword').value;
+        document.getElementById('resetProfileBtn').addEventListener('click', () => {
+            document.getElementById('nombre').value = perfil ? (perfil.nombre || '') : '';
+        });
 
-            if (newPassword !== confirmPassword) {
-                alert(MSG.passwordMismatch);
+        document.getElementById('passwordForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const nueva = document.getElementById('newPassword').value;
+            if (nueva !== document.getElementById('confirmPassword').value) {
+                window.notify(MSG.passwordMismatch, true);
                 return;
             }
+            const btn = document.getElementById('changePasswordBtn');
+            btn.disabled = true;
+            const eraNueva = !perfil.tienePassword;
+            try {
+                await enviar('/api/auth/password', 'POST', {
+                    actual: document.getElementById('currentPassword').value,
+                    nueva
+                });
+                document.getElementById('passwordForm').reset();
+                window.notify(eraNueva ? MSG.passwordSet : MSG.passwordChanged);
+                await loadUserProfile();
+            } catch (e) {
+                window.notify(e.message, true);
+            } finally {
+                btn.disabled = false;
+            }
+        });
 
-            console.log('Cambiando contraseña');
-            alert(MSG.passwordChanged);
-            document.getElementById('passwordForm').reset();
-        }
-
-        function resetForm() {
-            loadUserProfile();
-        }
-
-        // Cargar perfil al iniciar
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', loadUserProfile);
-        } else {
-            loadUserProfile();
-        }
+        loadUserProfile();
     </script>
 </body>
 </html>

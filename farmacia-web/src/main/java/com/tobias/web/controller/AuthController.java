@@ -101,6 +101,10 @@ public class AuthController {
             userData.put("nombre", usuario.getNombre());
             userData.put("email", usuario.getEmail());
             userData.put("rol", usuario.getRol());
+            userData.put("tienePassword", authService.tienePassword(usuario));
+            userData.put("google", usuario.getGoogleId() != null && !usuario.getGoogleId().isBlank());
+            userData.put("fechaCreacion", usuario.getFechaCreacion() != null ? usuario.getFechaCreacion().toString() : null);
+            userData.put("ultimoAcceso", usuario.getUltimoAcceso() != null ? usuario.getUltimoAcceso().toString() : null);
 
             response.put("authenticated", true);
             response.put("user", userData);
@@ -161,6 +165,45 @@ public class AuthController {
             response.put("success", false);
             response.put("error", "Error interno del servidor: " + e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    /** Usuario autenticado (formulario o Google), o null. */
+    private Usuario usuarioActual() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) return null;
+        String email = auth.getPrincipal() instanceof org.springframework.security.oauth2.core.user.OAuth2User o
+                ? o.getAttribute("email") : auth.getName();
+        return email == null ? null : authService.buscarPorEmail(email);
+    }
+
+    @PutMapping("/perfil")
+    public ResponseEntity<Map<String, Object>> actualizarPerfil(@RequestBody Map<String, String> body) {
+        Usuario u = usuarioActual();
+        if (u == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "No autenticado"));
+        try {
+            Usuario act = authService.actualizarNombre(u.getId(), body.get("nombre"));
+            return ResponseEntity.ok(Map.of("success", true, "nombre", act.getNombre()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            logger.error("Error al actualizar perfil", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "No se pudo guardar el perfil"));
+        }
+    }
+
+    @PostMapping("/password")
+    public ResponseEntity<Map<String, Object>> cambiarPassword(@RequestBody Map<String, String> body) {
+        Usuario u = usuarioActual();
+        if (u == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "No autenticado"));
+        try {
+            authService.cambiarPassword(u.getId(), body.get("actual"), body.get("nueva"));
+            return ResponseEntity.ok(Map.of("success", true));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            logger.error("Error al cambiar contraseña", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "No se pudo cambiar la contraseña"));
         }
     }
 

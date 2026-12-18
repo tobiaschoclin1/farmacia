@@ -90,8 +90,9 @@ public class AuthService {
 
         Usuario usuario = usuarioOpt.get();
 
-        // Verificar contraseña actual
-        if (!verificarPassword(passwordActual, usuario.getPassword())) {
+        // Verificar contraseña actual (las cuentas creadas con Google no tienen: pueden definir una)
+        if (usuario.getPassword() != null && !usuario.getPassword().isEmpty()
+                && (passwordActual == null || !verificarPassword(passwordActual, usuario.getPassword()))) {
             throw new IllegalArgumentException("Contraseña actual incorrecta");
         }
 
@@ -105,6 +106,23 @@ public class AuthService {
 
         // Actualizar
         usuarioDao.cambiarPassword(usuarioId, passwordHash);
+    }
+
+    /** Cambia el nombre visible del usuario. */
+    public Usuario actualizarNombre(Long usuarioId, String nombre) throws Exception {
+        if (nombre == null || nombre.isBlank()) {
+            throw new IllegalArgumentException("El nombre no puede estar vacío");
+        }
+        Usuario usuario = usuarioDao.buscarPorId(usuarioId)
+                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
+        usuario.setNombre(nombre.trim());
+        usuarioDao.actualizar(usuario);
+        return usuario;
+    }
+
+    /** true si el usuario tiene contraseña propia (no solo acceso con Google). */
+    public boolean tienePassword(Usuario usuario) {
+        return usuario.getPassword() != null && !usuario.getPassword().isEmpty();
     }
 
     /**

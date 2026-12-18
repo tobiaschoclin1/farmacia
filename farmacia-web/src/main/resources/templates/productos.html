@@ -141,6 +141,14 @@
                         </svg>
                         <span th:text="#{nav.vencimientos}">Expirations</span>
                     </a>
+                    <a href="/liquidaciones" class="nav-item" data-admin-only style="display: none;">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                        </svg>
+                        <span th:text="#{nav.liquidaciones}">Liquidations</span>
+                        <span class="nav-item-badge" data-liquidaciones-badge style="display: none;"></span>
+                    </a>
                 </div>
 
                 <div class="nav-section">
@@ -294,7 +302,19 @@
             inactive: /*[[#{common.inactive}]]*/ 'Inactive'
         };
 
+        // Stock mínimo sugerido para productos nuevos (Configuración)
+        let stockMinimoDefault = null;
+        fetch('/api/configuracion')
+            .then(r => r.ok ? r.json() : null)
+            .then(d => { if (d && d.valores) stockMinimoDefault = d.valores['stock.minimo_default']; })
+            .catch(() => {});
+
+        function escHtml(v) {
+            return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
         function openModal() {
+            if (stockMinimoDefault != null) document.getElementById('stockMinimo').value = stockMinimoDefault;
             document.getElementById('productoModal').style.display = 'block';
             document.getElementById('nombre').focus();
         }
@@ -340,13 +360,14 @@
                 if (response.ok) {
                     closeModal();
                     loadProductos(); // Recargar lista
-                    alert(MSG.created);
+                    window.notify(MSG.created);
                 } else {
-                    alert(MSG.errCreate);
+                    const err = await response.json().catch(() => ({}));
+                    window.notify(err.error || MSG.errCreate, true);
                 }
             } catch (error) {
                 console.error('Error:', error);
-                alert(MSG.errConn);
+                window.notify(MSG.errConn, true);
             } finally {
                 submitButton.disabled = false;
                 submitButton.textContent = MSG.saveLabel;
@@ -364,9 +385,9 @@
                 const tbody = document.getElementById('productos-body');
                 tbody.innerHTML = productos.map(p => `
                     <tr>
-                        <td>${p.codigoBarra || '-'}</td>
-                        <td><strong>${p.nombre}</strong></td>
-                        <td>${p.unidadBase}</td>
+                        <td>${escHtml(p.codigoBarra || '-')}</td>
+                        <td><strong>${escHtml(p.nombre)}</strong></td>
+                        <td>${escHtml(p.unidadBase)}</td>
                         <td>${p.unidadesPorCaja || '-'}</td>
                         <td>${p.stockMinimo}</td>
                         <td>

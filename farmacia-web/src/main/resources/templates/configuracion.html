@@ -55,6 +55,14 @@
                         </svg>
                         <span th:text="#{nav.vencimientos}">Expirations</span>
                     </a>
+                    <a href="/liquidaciones" class="nav-item" data-admin-only style="display: none;">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                        </svg>
+                        <span th:text="#{nav.liquidaciones}">Liquidations</span>
+                        <span class="nav-item-badge" data-liquidaciones-badge style="display: none;"></span>
+                    </a>
                 </div>
 
                 <div class="nav-section">
@@ -111,149 +119,108 @@
                     <p class="page-subtitle" th:text="#{configuracion.subtitle}">System settings</p>
                 </div>
 
+                <div class="config-readonly" id="configReadonly" style="display: none;" th:text="#{config.readonly}">
+                    Only an administrator can change the settings.
+                </div>
+
+                <form id="configForm" novalidate>
                 <div class="settings-grid">
-                    <!-- Información General -->
+                    <!-- Información de la farmacia -->
                     <div class="settings-section">
                         <h3 class="settings-section-title" th:text="#{config.section.pharmacy}">Pharmacy information</h3>
-
-                        <div class="settings-item">
-                            <div class="settings-item-info">
+                        <div class="settings-item settings-item-stacked">
+                            <label class="settings-item-info" for="cfgNombre">
                                 <h4 th:text="#{config.pharmacy.name}">Pharmacy name</h4>
-                                <p th:text="#{config.pharmacy.name.value}">Main Pharmacy</p>
-                            </div>
-                            <button class="button secondary small" onclick="editarNombre()" th:text="#{common.edit}">Edit</button>
+                            </label>
+                            <input type="text" class="form-input" id="cfgNombre" data-clave="farmacia.nombre" maxlength="120" required>
                         </div>
-
-                        <div class="settings-item">
-                            <div class="settings-item-info">
+                        <div class="settings-item settings-item-stacked">
+                            <label class="settings-item-info" for="cfgDireccion">
                                 <h4 th:text="#{config.pharmacy.address}">Address</h4>
-                                <p th:text="#{config.pharmacy.address.value}">Main Ave. 123, City, Country</p>
-                            </div>
-                            <button class="button secondary small" onclick="editarDireccion()" th:text="#{common.edit}">Edit</button>
+                            </label>
+                            <input type="text" class="form-input" id="cfgDireccion" data-clave="farmacia.direccion" maxlength="200" th:placeholder="#{common.optional}">
                         </div>
-
-                        <div class="settings-item">
-                            <div class="settings-item-info">
+                        <div class="settings-item settings-item-stacked">
+                            <label class="settings-item-info" for="cfgTelefono">
                                 <h4 th:text="#{config.pharmacy.phone}">Contact phone</h4>
-                                <p>+54 9 11 1234-5678</p>
-                            </div>
-                            <button class="button secondary small" onclick="editarTelefono()" th:text="#{common.edit}">Edit</button>
+                            </label>
+                            <input type="text" inputmode="tel" class="form-input" id="cfgTelefono" data-clave="farmacia.telefono" maxlength="40" th:placeholder="#{common.optional}">
                         </div>
                     </div>
 
-                    <!-- Alertas y Notificaciones -->
+                    <!-- Alertas -->
                     <div class="settings-section">
-                        <h3 class="settings-section-title" th:text="#{config.section.alerts}">Alerts and notifications</h3>
-
+                        <h3 class="settings-section-title" th:text="#{config.section.alerts}">Alerts</h3>
                         <div class="settings-item">
-                            <div class="settings-item-info">
+                            <label class="settings-item-info" for="cfgDias">
                                 <h4 th:text="#{config.expiry.days}">Expiry alert days</h4>
                                 <p th:text="#{config.expiry.days.desc}">Alert on products expiring within this many days</p>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <input type="number" id="diasVencimiento" value="30" min="1" max="365"
-                                       style="width: 80px; text-align: center;">
-                                <span style="color: var(--text-secondary);" th:text="#{common.days}">days</span>
-                            </div>
-                        </div>
-
-                        <div class="settings-item">
-                            <div class="settings-item-info">
-                                <h4 th:text="#{config.notif.low.stock}">Low stock notifications</h4>
-                                <p th:text="#{config.notif.low.stock.desc}">Receive alerts when a product falls below its minimum stock</p>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="notifStockBajo" checked>
-                                <span class="toggle-slider"></span>
                             </label>
-                        </div>
-
-                        <div class="settings-item">
-                            <div class="settings-item-info">
-                                <h4 th:text="#{config.notif.email}">Email notifications</h4>
-                                <p th:text="#{config.notif.email.desc}">Send a daily summary by email</p>
+                            <div class="settings-number">
+                                <input type="number" id="cfgDias" data-clave="alertas.dias_vencimiento" min="1" max="365" required>
+                                <span th:text="#{common.days}">days</span>
                             </div>
+                        </div>
+                        <div class="settings-item">
+                            <label class="settings-item-info" for="cfgStockBajo">
+                                <h4 th:text="#{config.notif.low.stock}">Low stock alerts</h4>
+                                <p th:text="#{config.notif.low.stock.desc}">Show products below their minimum stock on the dashboard</p>
+                            </label>
                             <label class="toggle-switch">
-                                <input type="checkbox" id="notifEmail">
+                                <input type="checkbox" id="cfgStockBajo" data-clave="alertas.stock_bajo">
                                 <span class="toggle-slider"></span>
                             </label>
                         </div>
                     </div>
 
-                    <!-- Stock y Productos -->
+                    <!-- Stock -->
                     <div class="settings-section">
                         <h3 class="settings-section-title" th:text="#{config.section.stock}">Stock management</h3>
-
                         <div class="settings-item">
-                            <div class="settings-item-info">
+                            <label class="settings-item-info" for="cfgStockMin">
                                 <h4 th:text="#{config.stock.min.default}">Default minimum stock</h4>
                                 <p th:text="#{config.stock.min.default.desc}">Default minimum quantity for new products</p>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <input type="number" id="stockMinimo" value="10" min="0"
-                                       style="width: 80px; text-align: center;">
-                                <span style="color: var(--text-secondary);" th:text="#{config.units}">units</span>
+                            </label>
+                            <div class="settings-number">
+                                <input type="number" id="cfgStockMin" data-clave="stock.minimo_default" min="0" max="100000" required>
+                                <span th:text="#{config.units}">units</span>
                             </div>
                         </div>
-
                         <div class="settings-item">
                             <div class="settings-item-info">
-                                <h4 th:text="#{config.stock.negative}">Allow negative stock</h4>
-                                <p th:text="#{config.stock.negative.desc}">Allow exits even when there is not enough stock</p>
+                                <h4 th:text="#{config.fefo}">Exits by expiry (FEFO)</h4>
+                                <p th:text="#{config.fefo.desc}">Exits take the lot that expires first. Expired lots are never dispensed.</p>
                             </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="stockNegativo">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-
-                        <div class="settings-item">
-                            <div class="settings-item-info">
-                                <h4 th:text="#{config.auto.expiry}">Auto-remove expired stock</h4>
-                                <p th:text="#{config.auto.expiry.desc}">Automatically deduct expired products from stock</p>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="autoDescuento" checked>
-                                <span class="toggle-slider"></span>
-                            </label>
+                            <span class="badge success" th:text="#{common.active}">Active</span>
                         </div>
                     </div>
 
                     <!-- Sistema -->
                     <div class="settings-section">
                         <h3 class="settings-section-title" th:text="#{config.section.system}">System</h3>
-
                         <div class="settings-item">
                             <div class="settings-item-info">
                                 <h4 th:text="#{config.db}">Database</h4>
-                                <p>PostgreSQL - farmacia_db</p>
+                                <p id="dbInfo" th:text="#{common.loading}">Loading...</p>
                             </div>
-                            <span class="badge success" th:text="#{config.db.connected}">Connected</span>
+                            <span class="badge" id="dbBadge">…</span>
                         </div>
-
-                        <div class="settings-item">
-                            <div class="settings-item-info">
-                                <h4 th:text="#{config.version}">System version</h4>
-                                <p>v2.0.0</p>
-                            </div>
-                            <button class="button secondary small" th:text="#{config.version.news}">View changelog</button>
-                        </div>
-
                         <div class="settings-item">
                             <div class="settings-item-info">
                                 <h4 th:text="#{config.export}">Export data</h4>
-                                <p th:text="#{config.export.desc}">Download a full database backup</p>
+                                <p th:text="#{config.export.desc}">Download products, lots, movements and suppliers as Excel</p>
                             </div>
-                            <button class="button secondary small" onclick="exportarDatos()" th:text="#{config.export.button}">Export</button>
+                            <a class="button secondary small" id="exportBtn" href="/api/configuracion/exportar" th:text="#{config.export.button}">Export</a>
                         </div>
                     </div>
                 </div>
 
-                <!-- Botones de acción -->
-                <div style="margin-top: 32px; display: flex; gap: 12px; justify-content: flex-end;">
-                    <button class="button ghost" onclick="resetConfig()" th:text="#{config.button.reset}">Reset</button>
-                    <button class="button" onclick="guardarConfiguracion()" th:text="#{config.button.save}">Save changes</button>
+                <div class="config-actions">
+                    <span class="config-dirty" id="configDirty" style="display: none;" th:text="#{config.unsaved}">Unsaved changes</span>
+                    <button type="button" class="button ghost" id="resetBtn" th:text="#{config.button.reset}">Reset</button>
+                    <button type="submit" class="button" id="saveBtn" th:text="#{config.button.save}">Save changes</button>
                 </div>
+                </form>
             </div>
         </main>
     </div>
@@ -308,74 +275,126 @@
 
     <script th:inline="javascript">
         const MSG = {
-            promptName: /*[[#{config.prompt.name}]]*/ 'Enter the pharmacy name:',
-            pharmacyName: /*[[#{config.pharmacy.name.value}]]*/ 'Main Pharmacy',
-            promptAddress: /*[[#{config.prompt.address}]]*/ 'Enter the address:',
-            addressValue: /*[[#{config.pharmacy.address.value}]]*/ 'Main Ave. 123, City, Country',
-            promptPhone: /*[[#{config.prompt.phone}]]*/ 'Enter the phone number:',
-            phoneValue: /*[[#{config.phone.value}]]*/ '+54 9 11 1234-5678',
-            nameUpdated: /*[[#{config.updated.name}]]*/ 'Name updated',
-            addressUpdated: /*[[#{config.updated.address}]]*/ 'Address updated',
-            phoneUpdated: /*[[#{config.updated.phone}]]*/ 'Phone updated',
-            exportStarted: /*[[#{config.export.started}]]*/ 'Starting data export...',
             saved: /*[[#{config.saved}]]*/ 'Settings saved successfully',
-            confirmReset: /*[[#{config.confirm.reset}]]*/ 'Are you sure you want to reset the settings to their defaults?',
-            resetDone: /*[[#{config.reset.done}]]*/ 'Settings reset'
+            confirmReset: /*[[#{config.confirm.reset}]]*/ 'Reset the settings to their defaults?',
+            resetDone: /*[[#{config.reset.loaded}]]*/ 'Default values loaded. Save to apply them.',
+            connected: /*[[#{config.db.connected}]]*/ 'Connected',
+            disconnected: /*[[#{config.db.disconnected}]]*/ 'Disconnected',
+            loadError: /*[[#{config.load.error}]]*/ 'Could not load the settings',
+            saveError: /*[[#{config.save.error}]]*/ 'Could not save the settings'
         };
-        function editarNombre() {
-            const nombre = prompt(MSG.promptName, MSG.pharmacyName);
-            if (nombre) {
-                console.log('Nuevo nombre:', nombre);
-                alert(MSG.nameUpdated);
+
+        const form = document.getElementById('configForm');
+        const campos = Array.from(form.querySelectorAll('[data-clave]'));
+        let guardado = {};
+        let defaults = {};
+
+        function valorDe(input) {
+            return input.type === 'checkbox' ? String(input.checked) : input.value.trim();
+        }
+
+        function pintar(valores) {
+            campos.forEach(input => {
+                const v = valores[input.dataset.clave];
+                if (input.type === 'checkbox') input.checked = v === 'true';
+                else input.value = v == null ? '' : v;
+            });
+            marcarCambios();
+        }
+
+        function cambios() {
+            const out = {};
+            campos.forEach(input => {
+                const v = valorDe(input);
+                if (v !== (guardado[input.dataset.clave] ?? '')) out[input.dataset.clave] = v;
+            });
+            return out;
+        }
+
+        function marcarCambios() {
+            const hay = Object.keys(cambios()).length > 0;
+            document.getElementById('configDirty').style.display = hay ? '' : 'none';
+            document.getElementById('saveBtn').disabled = !hay || form.dataset.readonly === 'true';
+        }
+
+        async function cargar() {
+            try {
+                const res = await fetch('/api/configuracion');
+                if (!res.ok) throw new Error();
+                const data = await res.json();
+                guardado = data.valores;
+                defaults = data.defaults;
+                pintar(guardado);
+                if (!data.editable) {
+                    form.dataset.readonly = 'true';
+                    campos.forEach(i => i.disabled = true);
+                    document.getElementById('resetBtn').disabled = true;
+                    document.getElementById('saveBtn').disabled = true;
+                    document.getElementById('exportBtn').style.display = 'none';
+                    document.getElementById('configReadonly').style.display = '';
+                }
+            } catch (e) {
+                window.notify(MSG.loadError, true);
             }
         }
 
-        function editarDireccion() {
-            const direccion = prompt(MSG.promptAddress, MSG.addressValue);
-            if (direccion) {
-                console.log('Nueva dirección:', direccion);
-                alert(MSG.addressUpdated);
+        async function cargarDb() {
+            const info = document.getElementById('dbInfo');
+            const badge = document.getElementById('dbBadge');
+            try {
+                const res = await fetch('/health/db');
+                const data = await res.json();
+                const ok = data.status === 'UP';
+                info.textContent = ok ? (data.database + ' ' + (data.version || '')).trim() : (data.error || '');
+                badge.textContent = ok ? MSG.connected : MSG.disconnected;
+                badge.className = 'badge ' + (ok ? 'success' : 'danger');
+            } catch (e) {
+                info.textContent = '';
+                badge.textContent = MSG.disconnected;
+                badge.className = 'badge danger';
             }
         }
 
-        function editarTelefono() {
-            const telefono = prompt(MSG.promptPhone, MSG.phoneValue);
-            if (telefono) {
-                console.log('Nuevo teléfono:', telefono);
-                alert(MSG.phoneUpdated);
+        form.addEventListener('input', marcarCambios);
+        form.addEventListener('change', marcarCambios);
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const invalido = campos.find(i => !i.checkValidity());
+            if (invalido) { invalido.reportValidity(); return; }
+            const body = cambios();
+            if (!Object.keys(body).length) return;
+            const btn = document.getElementById('saveBtn');
+            btn.disabled = true;
+            try {
+                const res = await fetch('/api/configuracion', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || MSG.saveError);
+                guardado = data.valores;
+                pintar(guardado);
+                window.notify(MSG.saved);
+            } catch (e) {
+                window.notify(e.message, true);
+                marcarCambios();
             }
-        }
+        });
 
-        function exportarDatos() {
-            alert(MSG.exportStarted);
-            console.log('Exportando datos');
-        }
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            if (!confirm(MSG.confirmReset)) return;
+            pintar(defaults);
+            window.notify(MSG.resetDone);
+        });
 
-        function guardarConfiguracion() {
-            const config = {
-                diasVencimiento: document.getElementById('diasVencimiento').value,
-                notifStockBajo: document.getElementById('notifStockBajo').checked,
-                notifEmail: document.getElementById('notifEmail').checked,
-                stockMinimo: document.getElementById('stockMinimo').value,
-                stockNegativo: document.getElementById('stockNegativo').checked,
-                autoDescuento: document.getElementById('autoDescuento').checked
-            };
+        window.addEventListener('beforeunload', (e) => {
+            if (Object.keys(cambios()).length) { e.preventDefault(); e.returnValue = ''; }
+        });
 
-            console.log('Guardando configuración:', config);
-            alert(MSG.saved);
-        }
-
-        function resetConfig() {
-            if (confirm(MSG.confirmReset)) {
-                document.getElementById('diasVencimiento').value = 30;
-                document.getElementById('notifStockBajo').checked = true;
-                document.getElementById('notifEmail').checked = false;
-                document.getElementById('stockMinimo').value = 10;
-                document.getElementById('stockNegativo').checked = false;
-                document.getElementById('autoDescuento').checked = true;
-                alert(MSG.resetDone);
-            }
-        }
+        cargar();
+        cargarDb();
     </script>
     <script src="/js/session.js"></script>
 </body>

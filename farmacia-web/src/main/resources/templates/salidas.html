@@ -55,6 +55,14 @@
                         </svg>
                         <span th:text="#{nav.vencimientos}">Expirations</span>
                     </a>
+                    <a href="/liquidaciones" class="nav-item" data-admin-only style="display: none;">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                        </svg>
+                        <span th:text="#{nav.liquidaciones}">Liquidations</span>
+                        <span class="nav-item-badge" data-liquidaciones-badge style="display: none;"></span>
+                    </a>
                 </div>
 
                 <div class="nav-section">
@@ -173,6 +181,10 @@
     </div>
 
     <script th:inline="javascript">
+        function escHtml(v) {
+            return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
         const MSG = {
             code: /*[[#{common.code}]]*/ 'Code',
             searchNone: /*[[#{salidas.search.none}]]*/ 'No products found',
@@ -193,6 +205,12 @@
 
         let productoSeleccionado = null;
         let previewData = null;
+        let resultadosBusqueda = [];
+
+        // Los resultados se guardan en memoria: el HTML solo lleva el índice (evita inyectar JSON en atributos).
+        function seleccionarResultado(i) {
+            if (resultadosBusqueda[i]) seleccionarProducto(resultadosBusqueda[i]);
+        }
 
         async function buscarProducto() {
             const search = document.getElementById('search-producto').value;
@@ -201,6 +219,7 @@
             try {
                 const response = await fetch(`/api/productos?filtro=${encodeURIComponent(search)}`);
                 const productos = await response.json();
+                resultadosBusqueda = productos.slice(0, 5);
 
                 const results = document.getElementById('search-results');
                 if (productos.length === 0) {
@@ -210,13 +229,13 @@
 
                 results.innerHTML = `
                     <div style="max-height: 200px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 8px;">
-                        ${productos.slice(0, 5).map(p => `
-                            <div onclick='seleccionarProducto(${JSON.stringify(p).replace(/'/g, "&apos;")})'
+                        ${productos.slice(0, 5).map((p, i) => `
+                            <div onclick="seleccionarResultado(${i})"
                                  style="padding: 12px; cursor: pointer; border-radius: 8px; margin-bottom: 4px;"
                                  onmouseover="this.style.backgroundColor='var(--surface-hover)'"
                                  onmouseout="this.style.backgroundColor='transparent'">
-                                <strong>${p.nombre}</strong>
-                                ${p.codigoBarra ? `<br><small style="color: var(--text-secondary);">${MSG.code}: ${p.codigoBarra}</small>` : ''}
+                                <strong>${escHtml(p.nombre)}</strong>
+                                ${p.codigoBarra ? `<br><small style="color: var(--text-secondary);">${MSG.code}: ${escHtml(p.codigoBarra)}</small>` : ''}
                             </div>
                         `).join('')}
                     </div>
@@ -252,7 +271,7 @@
         async function previewSalida() {
             const cantidad = parseInt(document.getElementById('cantidad').value);
             if (!cantidad || cantidad < 1) {
-                alert(MSG.qtyInvalid);
+                window.notify(MSG.qtyInvalid, true);
                 return;
             }
 
@@ -263,7 +282,7 @@
 
                 if (!response.ok) {
                     const error = await response.json();
-                    alert('Error: ' + error.error);
+                    window.notify(error.error || MSG.unknown, true);
                     return;
                 }
 
@@ -295,13 +314,13 @@
                 document.getElementById('btn-registrar').disabled = false;
             } catch (error) {
                 console.error('Error in preview:', error);
-                alert(MSG.errFefo);
+                window.notify(MSG.errFefo, true);
             }
         }
 
         async function registrarSalida() {
             if (!productoSeleccionado || !previewData) {
-                alert(MSG.selectFirst);
+                window.notify(MSG.selectFirst, true);
                 return;
             }
 
@@ -328,14 +347,14 @@
                 const result = await response.json();
 
                 if (response.ok) {
-                    alert(MSG.success);
+                    window.notify(MSG.success);
                     limpiarFormulario();
                 } else {
-                    alert('Error: ' + (result.error || MSG.unknown));
+                    window.notify(result.error || MSG.unknown, true);
                 }
             } catch (error) {
                 console.error('Error registering exit:', error);
-                alert(MSG.errRegister);
+                window.notify(MSG.errRegister, true);
             } finally {
                 btn.disabled = false;
                 btn.textContent = MSG.register;

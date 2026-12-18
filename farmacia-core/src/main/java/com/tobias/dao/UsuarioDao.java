@@ -1,6 +1,5 @@
 package com.tobias.dao;
 
-import com.tobias.db.Db;
 import com.tobias.model.Usuario;
 
 import java.sql.*;
@@ -11,11 +10,24 @@ import java.util.Optional;
 
 public class UsuarioDao {
 
+    private final com.tobias.db.ConnectionProvider connections;
+
+    /** Usa la conexión por defecto (variables de entorno o SQLite local). */
+    public UsuarioDao() {
+        this(com.tobias.db.Db::get);
+    }
+
+    /** @param connections fuente de conexiones (en la web, el DataSource de Spring) */
+    public UsuarioDao(com.tobias.db.ConnectionProvider connections) {
+        this.connections = connections;
+    }
+
+
     public Usuario guardar(Usuario usuario) throws Exception {
         String sql = "INSERT INTO usuarios (nombre, email, password, google_id, rol, activo, fecha_creacion) " +
                     "VALUES (?, ?, ?, ?, ?, ?, ?)";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             stmt.setString(1, usuario.getNombre());
@@ -24,7 +36,8 @@ public class UsuarioDao {
             stmt.setString(4, usuario.getGoogleId());
             stmt.setString(5, usuario.getRol());
             stmt.setBoolean(6, usuario.getActivo());
-            stmt.setObject(7, usuario.getFechaCreacion());
+            com.tobias.util.DatabaseDialect.setTimestamp(conn, stmt, 7,
+                    usuario.getFechaCreacion() != null ? usuario.getFechaCreacion() : LocalDateTime.now());
 
             int affectedRows = stmt.executeUpdate();
 
@@ -48,7 +61,7 @@ public class UsuarioDao {
         String sql = "SELECT id, nombre, email, password, google_id, rol, activo, fecha_creacion, ultimo_acceso " +
                     "FROM usuarios WHERE email = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, email);
@@ -67,7 +80,7 @@ public class UsuarioDao {
         String sql = "SELECT id, nombre, email, password, google_id, rol, activo, fecha_creacion, ultimo_acceso " +
                     "FROM usuarios WHERE id = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setLong(1, id);
@@ -85,7 +98,7 @@ public class UsuarioDao {
     public boolean existeEmail(String email) throws Exception {
         String sql = "SELECT COUNT(*) FROM usuarios WHERE email = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, email);
@@ -103,10 +116,10 @@ public class UsuarioDao {
     public void actualizarUltimoAcceso(Long id) throws Exception {
         String sql = "UPDATE usuarios SET ultimo_acceso = ? WHERE id = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
-            stmt.setObject(1, LocalDateTime.now());
+            com.tobias.util.DatabaseDialect.setTimestamp(conn, stmt, 1, LocalDateTime.now());
             stmt.setLong(2, id);
 
             stmt.executeUpdate();
@@ -116,7 +129,7 @@ public class UsuarioDao {
     public void actualizar(Usuario usuario) throws Exception {
         String sql = "UPDATE usuarios SET nombre = ?, email = ?, rol = ?, activo = ? WHERE id = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, usuario.getNombre());
@@ -132,7 +145,7 @@ public class UsuarioDao {
     public void cambiarPassword(Long id, String nuevoPassword) throws Exception {
         String sql = "UPDATE usuarios SET password = ? WHERE id = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, nuevoPassword);
@@ -145,7 +158,7 @@ public class UsuarioDao {
     public void vincularGoogleId(Long id, String googleId) throws Exception {
         String sql = "UPDATE usuarios SET google_id = ? WHERE id = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, googleId);
@@ -161,7 +174,7 @@ public class UsuarioDao {
 
         List<Usuario> usuarios = new ArrayList<>();
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
 
@@ -183,16 +196,27 @@ public class UsuarioDao {
         usuario.setRol(rs.getString("rol"));
         usuario.setActivo(rs.getBoolean("activo"));
 
-        Timestamp fechaCreacionTimestamp = rs.getTimestamp("fecha_creacion");
-        if (fechaCreacionTimestamp != null) {
-            usuario.setFechaCreacion(fechaCreacionTimestamp.toLocalDateTime());
-        }
-
-        Timestamp ultimoAccesoTimestamp = rs.getTimestamp("ultimo_acceso");
-        if (ultimoAccesoTimestamp != null) {
-            usuario.setUltimoAcceso(ultimoAccesoTimestamp.toLocalDateTime());
-        }
+        usuario.setFechaCreacion(leerFechaHora(rs, "fecha_creacion"));
+        usuario.setUltimoAcceso(leerFechaHora(rs, "ultimo_acceso"));
 
         return usuario;
+    }
+
+    /** Lee fecha y hora tanto de PostgreSQL (TIMESTAMP) como de SQLite (texto o milisegundos). */
+    private static LocalDateTime leerFechaHora(ResultSet rs, String columna) throws SQLException {
+        Object v = rs.getObject(columna);
+        if (v == null) return null;
+        if (v instanceof Timestamp t) return t.toLocalDateTime();
+        if (v instanceof Number n) {
+            return LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(n.longValue()), java.time.ZoneId.systemDefault());
+        }
+        String s = v.toString().trim().replace('T', ' ');
+        try {
+            if (s.length() == 10) return java.time.LocalDate.parse(s).atStartOfDay();
+            return LocalDateTime.parse(s.length() > 19 ? s.substring(0, 19) : s,
+                    java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
     }
 }

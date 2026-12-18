@@ -37,8 +37,8 @@ public class StockController {
             FROM productos p
             LEFT JOIN lotes l ON l.producto_id = p.id
             LEFT JOIN stock_lote sl ON sl.lote_id = l.id
-            WHERE p.activo = true
-              AND (? IS NULL OR p.nombre LIKE ? OR p.codigo_barra LIKE ?)
+            WHERE p.activo = ?
+              AND (LOWER(p.nombre) LIKE ? OR LOWER(COALESCE(p.codigo_barra, '')) LIKE ?)
             GROUP BY p.id, p.nombre, p.codigo_barra, p.unidad_base, p.stock_minimo
             ORDER BY p.nombre
             """;
@@ -46,8 +46,8 @@ public class StockController {
         try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
 
-            String f = (filtro == null || filtro.isBlank()) ? null : "%" + filtro.trim() + "%";
-            ps.setString(1, f);
+            String f = (filtro == null || filtro.isBlank()) ? "%" : "%" + filtro.trim().toLowerCase() + "%";
+            ps.setBoolean(1, true);
             ps.setString(2, f);
             ps.setString(3, f);
 
@@ -78,9 +78,12 @@ public class StockController {
                 l.id,
                 l.fecha_lote,
                 l.fecha_vencimiento,
-                COALESCE(sl.cantidad_base, 0) AS cantidad
+                COALESCE(sl.cantidad_base, 0) AS cantidad,
+                l.costo_unitario,
+                pr.nombre AS proveedor
             FROM lotes l
             LEFT JOIN stock_lote sl ON sl.lote_id = l.id
+            LEFT JOIN proveedores pr ON pr.id = l.proveedor_id
             WHERE l.producto_id = ?
               AND COALESCE(sl.cantidad_base, 0) > 0
             ORDER BY l.fecha_vencimiento IS NULL, l.fecha_vencimiento, l.fecha_lote
@@ -98,6 +101,8 @@ public class StockController {
                     lote.put("fechaLote", rs.getString("fecha_lote"));
                     lote.put("fechaVencimiento", rs.getString("fecha_vencimiento"));
                     lote.put("cantidad", rs.getInt("cantidad"));
+                    lote.put("costoUnitario", rs.getBigDecimal("costo_unitario"));
+                    lote.put("proveedor", rs.getString("proveedor"));
                     lotes.add(lote);
                 }
             }

@@ -62,6 +62,14 @@
                         </svg>
                         <span th:text="#{nav.vencimientos}">Expirations</span>
                     </a>
+                    <a href="/liquidaciones" class="nav-item" data-admin-only style="display: none;">
+                        <svg class="nav-item-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                        </svg>
+                        <span th:text="#{nav.liquidaciones}">Liquidations</span>
+                        <span class="nav-item-badge" data-liquidaciones-badge style="display: none;"></span>
+                    </a>
                 </div>
 
                 <div class="nav-section">
@@ -122,6 +130,25 @@
                     </div>
                 </div>
 
+                <!-- Aviso del agente de liquidación (solo administradores con propuestas pendientes) -->
+                <div class="lq-banner" id="liq-banner" style="display: none;">
+                    <div class="lq-banner-icon">
+                        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                        </svg>
+                    </div>
+                    <div class="lq-banner-text">
+                        <div class="lq-banner-title" id="liq-banner-title"></div>
+                        <div class="lq-banner-sub" id="liq-banner-sub"></div>
+                        <div class="lq-pills" id="liq-banner-pills"></div>
+                    </div>
+                    <a href="/liquidaciones" class="button">
+                        <span th:text="#{liq.banner.cta}">Review</span>
+                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </a>
+                </div>
+
                 <div id="loading" th:text="#{dashboard.loading}">Loading...</div>
                 <div id="dashboard-content" style="display: none;">
                     <!-- KPIs Grid -->
@@ -142,7 +169,7 @@
                         </div>
 
                         <!-- Stock bajo -->
-                        <div class="card">
+                        <div class="card" id="stock-bajo-card">
                             <div class="card-title">
                                 <svg width="20" height="20" fill="none" stroke="#D97066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
@@ -172,7 +199,7 @@
                 outOfStock: [[#{dashboard.kpi.out.of.stock}]],
                 outOfStockDesc: [[#{dashboard.kpi.out.of.stock.desc}]],
                 expiringSoon: [[#{dashboard.kpi.expiring.soon}]],
-                expiringSoonDesc: [[#{dashboard.kpi.expiring.soon.desc}]]
+                expiringSoonDesc: [[#{dashboard.kpi.expiring.soon.desc.n}]]
             },
             expiringEmpty: [[#{dashboard.expiring.empty}]],
             lowStockEmpty: [[#{dashboard.low.stock.empty}]],
@@ -219,6 +246,10 @@
             `
         };
 
+        function escHtml(v) {
+            return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
         // Función para convertir hex a rgba
         function hexToRgba(hex, opacity) {
             const r = parseInt(hex.slice(1, 3), 16);
@@ -238,8 +269,10 @@
                     { title: messages.kpi.inStock, value: data.enStock, desc: messages.kpi.inStockDesc, color: '#5F9B8D', icon: icons.checkCircle(24, '#5F9B8D'), link: '/stock?estado=EN_STOCK' },
                     { title: messages.kpi.lowStock, value: data.stockBajo, desc: messages.kpi.lowStockDesc, color: '#E89B4F', icon: icons.alertTriangle(24, '#E89B4F'), link: '/stock?estado=STOCK_BAJO' },
                     { title: messages.kpi.outOfStock, value: data.sinStock, desc: messages.kpi.outOfStockDesc, color: '#D97066', icon: icons.xCircle(24, '#D97066'), link: '/stock?estado=SIN_STOCK' },
-                    { title: messages.kpi.expiringSoon, value: data.proxVencer, desc: messages.kpi.expiringSoonDesc, color: '#E89B4F', icon: icons.clock(24, '#E89B4F'), link: '/vencimientos?dias=30&estado=VENCE_PRONTO' }
+                    { title: messages.kpi.expiringSoon, value: data.proxVencer, desc: messages.kpi.expiringSoonDesc.replace('{0}', data.diasAlerta), color: '#E89B4F', icon: icons.clock(24, '#E89B4F'), link: '/vencimientos?dias=' + data.diasAlerta + '&estado=VENCE_PRONTO' }
                 ];
+                // Si las alertas de stock bajo están apagadas en Configuración, no se muestran
+                document.getElementById('stock-bajo-card').style.display = data.alertaStockBajo === false ? 'none' : '';
 
                 const grid = document.getElementById('kpis-grid');
                 grid.innerHTML = kpis.map(kpi => `
@@ -279,7 +312,7 @@
                     <div class="alert-item warning">
                         <div class="alert-icon">${icons.clock(18, '#E89B4F')}</div>
                         <div class="alert-info">
-                            <div class="nombre">${item.nombre}</div>
+                            <div class="nombre">${escHtml(item.nombre)}</div>
                             <div class="detalle">${item.fechaFormateada} • ${item.diasRestantes} ${messages.days} • ${item.cantidad} ${messages.units}</div>
                         </div>
                     </div>
@@ -311,7 +344,7 @@
                     <div class="alert-item danger">
                         <div class="alert-icon">${icons.alertTriangle(18, '#D97066')}</div>
                         <div class="alert-info">
-                            <div class="nombre">${item.nombre}</div>
+                            <div class="nombre">${escHtml(item.nombre)}</div>
                             <div class="detalle">${messages.stock}: ${item.cantidadActual} / ${item.stockMinimo} • ${item.porcentaje}% ${messages.percentage}</div>
                         </div>
                     </div>
@@ -338,6 +371,37 @@
 
         // Recargar cada 30 segundos
         setInterval(loadDashboard, 30000);
+    </script>
+    <script th:inline="javascript">
+        // Aviso del agente de liquidación: session.js publica el resumen solo para administradores.
+        (function () {
+            // Español se muestra con formato argentino ($ 1.234), igual que el resto de la farmacia.
+        const LOCALE = (l => l.startsWith('es') ? 'es-AR' : l)(/*[[${#locale.toLanguageTag()}]]*/ 'es');
+            const T = {
+                title: /*[[#{liq.banner.title}]]*/ '{0}',
+                titleOne: /*[[#{liq.banner.title.one}]]*/ '1',
+                sub: /*[[#{liq.banner.sub}]]*/ '{0} {1}',
+                action: {
+                    PROMOCION: /*[[#{liq.action.PROMOCION}]]*/ 'Promotion',
+                    DEVOLUCION: /*[[#{liq.action.DEVOLUCION}]]*/ 'Return',
+                    BAJA: /*[[#{liq.action.BAJA}]]*/ 'Write-off'
+                }
+            };
+            const money = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'ARS', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
+            const fmt = (t, ...a) => a.reduce((s, v, i) => s.split('{' + i + '}').join(v), t);
+            document.addEventListener('liquidaciones:resumen', e => {
+                const r = e.detail;
+                const banner = document.getElementById('liq-banner');
+                if (!r || r.pendientes === 0) { banner.style.display = 'none'; return; }
+                document.getElementById('liq-banner-title').textContent = r.pendientes === 1 ? T.titleOne : fmt(T.title, r.pendientes);
+                document.getElementById('liq-banner-sub').innerHTML = fmt(T.sub, money.format(r.perdidaEvitada), money.format(r.valorEnRiesgo));
+                document.getElementById('liq-banner-pills').innerHTML = ['PROMOCION', 'DEVOLUCION', 'BAJA']
+                    .filter(a => r.pendientesPorAccion[a] > 0)
+                    .map(a => `<span class="lq-pill lq-accion-${a.toLowerCase()}">${r.pendientesPorAccion[a]} · ${T.action[a]}</span>`)
+                    .join('');
+                banner.style.display = 'flex';
+            });
+        })();
     </script>
     <script src="/js/session.js"></script>
 </body>
