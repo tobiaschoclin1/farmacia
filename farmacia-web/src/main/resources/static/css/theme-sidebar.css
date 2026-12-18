@@ -1344,3 +1344,19 @@ button.search-result small { color: var(--text-secondary); font-size: 12px; }
   /* Con el menú abierto, el botón queda al lado del panel y no tapa el logo */
   body:has(.sidebar.mobile-open) .mobile-menu-toggle { left: calc(var(--sidebar-width) + 14px); }
 }
+
+/* Cerrar sesión (lo agrega session.js) */
+.sidebar-footer.has-logout { display: flex; align-items: center; gap: 8px; }
+.sidebar-footer.has-logout .sidebar-profile { flex: 1; min-width: 0; }
+.sidebar-profile-info { min-width: 0; }
+.sidebar-profile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.sidebar-logout {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 40px; height: 40px; padding: 0; margin: 0;
+  background: transparent; color: var(--text-secondary);
+  border: 1px solid var(--border); border-radius: 10px; box-shadow: none; transform: none;
+}
+button.sidebar-logout:hover, button.sidebar-logout:focus-visible {
+  background-color: var(--surface-hover); color: var(--danger-dark, #b4554c); transform: none; box-shadow: none;
+}
+@media (max-width: 640px) { button.sidebar-logout { width: 40px; } }
