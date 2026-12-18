@@ -164,6 +164,25 @@
         document.body.appendChild(toggle);
     }
 
+    // Botón "Cerrar sesión" junto al perfil, en la barra lateral de todas las pantallas
+    function setupLogoutButton() {
+        const footer = document.querySelector('.sidebar-footer');
+        if (!footer || footer.querySelector('.sidebar-logout')) return;
+        const label = ES ? 'Cerrar sesión' : 'Sign out';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sidebar-logout';
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+        btn.innerHTML = '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" '
+            + 'stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">'
+            + '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>'
+            + '<polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>';
+        btn.addEventListener('click', () => window.logout());
+        footer.classList.add('has-logout');
+        footer.appendChild(btn);
+    }
+
     // Cerrar sesión
     window.logout = function() {
         sessionStorage.removeItem('user');
@@ -176,7 +195,9 @@
         document.addEventListener('DOMContentLoaded', updateUserProfile);
         document.addEventListener('DOMContentLoaded', updateAdminUi);
         document.addEventListener('DOMContentLoaded', setupMobileMenu);
+        document.addEventListener('DOMContentLoaded', setupLogoutButton);
     } else {
+        setupLogoutButton();
         updateUserProfile();
         updateAdminUi();
         setupMobileMenu();
