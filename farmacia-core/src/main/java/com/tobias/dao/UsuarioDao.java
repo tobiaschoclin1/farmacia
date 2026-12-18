@@ -1,6 +1,5 @@
 package com.tobias.dao;
 
-import com.tobias.db.Db;
 import com.tobias.model.Usuario;
 
 import java.sql.*;
@@ -11,11 +10,24 @@ import java.util.Optional;
 
 public class UsuarioDao {
 
+    private final com.tobias.db.ConnectionProvider connections;
+
+    /** Usa la conexión por defecto (variables de entorno o SQLite local). */
+    public UsuarioDao() {
+        this(com.tobias.db.Db::get);
+    }
+
+    /** @param connections fuente de conexiones (en la web, el DataSource de Spring) */
+    public UsuarioDao(com.tobias.db.ConnectionProvider connections) {
+        this.connections = connections;
+    }
+
+
     public Usuario guardar(Usuario usuario) throws Exception {
         String sql = "INSERT INTO usuarios (nombre, email, password, google_id, rol, activo, fecha_creacion) " +
                     "VALUES (?, ?, ?, ?, ?, ?, ?)";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             stmt.setString(1, usuario.getNombre());
@@ -48,7 +60,7 @@ public class UsuarioDao {
         String sql = "SELECT id, nombre, email, password, google_id, rol, activo, fecha_creacion, ultimo_acceso " +
                     "FROM usuarios WHERE email = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, email);
@@ -67,7 +79,7 @@ public class UsuarioDao {
         String sql = "SELECT id, nombre, email, password, google_id, rol, activo, fecha_creacion, ultimo_acceso " +
                     "FROM usuarios WHERE id = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setLong(1, id);
@@ -85,7 +97,7 @@ public class UsuarioDao {
     public boolean existeEmail(String email) throws Exception {
         String sql = "SELECT COUNT(*) FROM usuarios WHERE email = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, email);
@@ -103,7 +115,7 @@ public class UsuarioDao {
     public void actualizarUltimoAcceso(Long id) throws Exception {
         String sql = "UPDATE usuarios SET ultimo_acceso = ? WHERE id = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setObject(1, LocalDateTime.now());
@@ -116,7 +128,7 @@ public class UsuarioDao {
     public void actualizar(Usuario usuario) throws Exception {
         String sql = "UPDATE usuarios SET nombre = ?, email = ?, rol = ?, activo = ? WHERE id = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, usuario.getNombre());
@@ -132,7 +144,7 @@ public class UsuarioDao {
     public void cambiarPassword(Long id, String nuevoPassword) throws Exception {
         String sql = "UPDATE usuarios SET password = ? WHERE id = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, nuevoPassword);
@@ -145,7 +157,7 @@ public class UsuarioDao {
     public void vincularGoogleId(Long id, String googleId) throws Exception {
         String sql = "UPDATE usuarios SET google_id = ? WHERE id = ?";
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, googleId);
@@ -161,7 +173,7 @@ public class UsuarioDao {
 
         List<Usuario> usuarios = new ArrayList<>();
 
-        try (Connection conn = Db.get();
+        try (Connection conn = connections.get();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
 

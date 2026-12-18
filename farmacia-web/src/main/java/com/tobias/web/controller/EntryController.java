@@ -25,7 +25,13 @@ public class EntryController {
         try {
             List<EntradaItem> items = new ArrayList<>();
 
+            if (request.items == null || request.items.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "La entrada no tiene productos"));
+            }
             for (var item : request.items) {
+                if (item.costoUnitario != null && item.costoUnitario.signum() < 0) {
+                    return ResponseEntity.badRequest().body(Map.of("error", "El costo unitario no puede ser negativo"));
+                }
                 LocalDate fechaLote = item.fechaLote != null && !item.fechaLote.isBlank()
                         ? LocalDate.parse(item.fechaLote)
                         : LocalDate.now();
@@ -39,7 +45,9 @@ public class EntryController {
                         "", // nombreProducto no se usa en el service
                         fechaLote,
                         fechaVencimiento,
-                        item.cantidad
+                        item.cantidad,
+                        item.costoUnitario,
+                        item.proveedorId
                 ));
             }
 
@@ -63,5 +71,7 @@ public class EntryController {
         public String fechaLote;
         public String fechaVencimiento;
         public int cantidad;
+        public java.math.BigDecimal costoUnitario; // opcional
+        public Integer proveedorId;                // opcional
     }
 }

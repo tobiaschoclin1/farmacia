@@ -1,6 +1,7 @@
 package com.tobias.service;
 
-import com.tobias.db.Db;
+
+import com.tobias.util.DatabaseDialect;
 
 import java.sql.*;
 import java.time.LocalDate;
@@ -8,6 +9,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class StockService {
+
+  private final com.tobias.db.ConnectionProvider connections;
+
+  /** Usa la conexión por defecto (variables de entorno o SQLite local). */
+  public StockService() {
+    this(com.tobias.db.Db::get);
+  }
+
+  /** @param connections fuente de conexiones (en la web, el DataSource de Spring) */
+  public StockService(com.tobias.db.ConnectionProvider connections) {
+    this.connections = connections;
+  }
+
 
   // ---------- Tipos auxiliares ----------
   public static class EntradaItem {
@@ -38,11 +52,14 @@ public class StockService {
 
   // ---------- ENTRADAS ----------
   public void registrarEntrada(String usuario, List<com.tobias.model.EntradaItem> items) throws Exception {
-    try (Connection c = Db.get()) {
+    try (Connection c = connections.get()) {
       c.setAutoCommit(false);
       try {
         for (var it : items) {
+          if (it.getCantidadBase() <= 0) throw new IllegalArgumentException("La cantidad debe ser mayor a cero");
           int loteId = ensureLote(c, it.getProductoId(), it.getFechaLote(), it.getFechaVencimiento());
+          // costo y proveedor (antes de sumar stock, para ponderar con el stock previo)
+          actualizarCostoYProveedor(c, loteId, it.getCantidadBase(), it.getCostoUnitario(), it.getProveedorId());
           // sumar al stock
           addStock(c, loteId, it.getCantidadBase());
           // movimiento
@@ -59,39 +76,65 @@ public class StockService {
   }
 
   private int ensureLote(Connection c, int productoId, LocalDate fechaLote, LocalDate fechaVenc) throws Exception {
-    // Usar IS NOT DISTINCT FROM para comparar NULLs correctamente en PostgreSQL
+    // IS NOT DISTINCT FROM compara NULLs correctamente (PostgreSQL y SQLite >= 3.39)
     String sel = "SELECT id FROM lotes WHERE producto_id=? AND fecha_lote IS NOT DISTINCT FROM ? AND fecha_vencimiento IS NOT DISTINCT FROM ?";
     try (PreparedStatement ps = c.prepareStatement(sel)) {
       ps.setInt(1, productoId);
-      if (fechaLote == null) {
-        ps.setNull(2, Types.DATE);
-      } else {
-        ps.setDate(2, java.sql.Date.valueOf(fechaLote));
-      }
-      if (fechaVenc == null) {
-        ps.setNull(3, Types.DATE);
-      } else {
-        ps.setDate(3, java.sql.Date.valueOf(fechaVenc));
-      }
+      DatabaseDialect.setDate(c, ps, 2, fechaLote);
+      DatabaseDialect.setDate(c, ps, 3, fechaVenc);
       try (ResultSet rs = ps.executeQuery()) {
         if (rs.next()) return rs.getInt(1);
       }
     }
     String ins = "INSERT INTO lotes(producto_id,fecha_lote,fecha_vencimiento) VALUES(?,?,?)";
-    try (PreparedStatement ps = c.prepareStatement(ins, Statement.RETURN_GENERATED_KEYS)) {
+    try (PreparedStatement ps = c.prepareStatement(ins, new String[]{"id"})) {
       ps.setInt(1, productoId);
-      if (fechaLote == null) {
-        ps.setNull(2, Types.DATE);
-      } else {
-        ps.setDate(2, java.sql.Date.valueOf(fechaLote));
-      }
-      if (fechaVenc == null) {
-        ps.setNull(3, Types.DATE);
-      } else {
-        ps.setDate(3, java.sql.Date.valueOf(fechaVenc));
-      }
+      DatabaseDialect.setDate(c, ps, 2, fechaLote);
+      DatabaseDialect.setDate(c, ps, 3, fechaVenc);
       ps.executeUpdate();
       try (ResultSet rs = ps.getGeneratedKeys()) { rs.next(); return rs.getInt(1); }
+    }
+  }
+
+  /**
+   * Registra costo y proveedor del lote. Si el lote ya tenía costo, queda el promedio ponderado por cantidad
+   * (stock previo a costo anterior + ingreso a costo nuevo). El proveedor se completa si estaba vacío.
+   */
+  private void actualizarCostoYProveedor(Connection c, int loteId, int cantidadIngreso,
+                                         java.math.BigDecimal costo, Integer proveedorId) throws Exception {
+    if (costo == null && proveedorId == null) return;
+    java.math.BigDecimal costoPrevio = null;
+    Integer proveedorPrevio = null;
+    int stockPrevio = 0;
+    try (PreparedStatement ps = c.prepareStatement(
+        "SELECT l.costo_unitario, l.proveedor_id, COALESCE((SELECT SUM(cantidad_base) FROM stock_lote WHERE lote_id = l.id), 0)"
+            + " FROM lotes l WHERE l.id = ?")) {
+      ps.setInt(1, loteId);
+      try (ResultSet rs = ps.executeQuery()) {
+        if (rs.next()) {
+          costoPrevio = rs.getBigDecimal(1);
+          int prov = rs.getInt(2);
+          proveedorPrevio = rs.wasNull() ? null : prov;
+          stockPrevio = Math.max(0, rs.getInt(3));
+        }
+      }
+    }
+    java.math.BigDecimal costoFinal = costoPrevio;
+    if (costo != null) {
+      if (costoPrevio == null || stockPrevio == 0) {
+        costoFinal = costo;
+      } else {
+        java.math.BigDecimal total = costoPrevio.multiply(java.math.BigDecimal.valueOf(stockPrevio))
+            .add(costo.multiply(java.math.BigDecimal.valueOf(cantidadIngreso)));
+        costoFinal = total.divide(java.math.BigDecimal.valueOf((long) stockPrevio + cantidadIngreso), 2, java.math.RoundingMode.HALF_UP);
+      }
+    }
+    Integer proveedorFinal = proveedorPrevio != null ? proveedorPrevio : proveedorId;
+    try (PreparedStatement ps = c.prepareStatement("UPDATE lotes SET costo_unitario = ?, proveedor_id = ? WHERE id = ?")) {
+      if (costoFinal == null) ps.setNull(1, Types.NUMERIC); else ps.setBigDecimal(1, costoFinal.setScale(2, java.math.RoundingMode.HALF_UP));
+      if (proveedorFinal == null) ps.setNull(2, Types.INTEGER); else ps.setInt(2, proveedorFinal);
+      ps.setInt(3, loteId);
+      ps.executeUpdate();
     }
   }
 
@@ -115,11 +158,15 @@ public class StockService {
       FROM lotes l
       JOIN stock_lote sl ON sl.lote_id = l.id
       WHERE l.producto_id= ? AND sl.cantidad_base > 0
+        AND (l.fecha_vencimiento IS NULL OR l.fecha_vencimiento >= ?)
       ORDER BY l.fecha_vencimiento IS NULL, l.fecha_vencimiento, l.fecha_lote, l.id
       """;
+    if (cantidadBase <= 0) throw new IllegalArgumentException("La cantidad debe ser mayor a cero.");
     int pend = cantidadBase;
-    try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
+    try (Connection c = connections.get(); PreparedStatement ps = c.prepareStatement(sql)) {
       ps.setInt(1, productoId);
+      // FEFO nunca asigna lotes vencidos: esos se retiran con una salida manual o una baja.
+      DatabaseDialect.setDate(c, ps, 2, LocalDate.now());
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next() && pend > 0) {
           int loteId = rs.getInt(1);
@@ -132,7 +179,7 @@ public class StockService {
         }
       }
     }
-    if (pend > 0) throw new IllegalStateException("Stock insuficiente para cubrir la cantidad solicitada.");
+    if (pend > 0) throw new IllegalStateException("Stock vigente insuficiente: faltan " + pend + " unidades (no se cuentan lotes vencidos).");
     return res;
   }
 
@@ -143,7 +190,7 @@ public class StockService {
 
   // ---------- NUEVO: SALIDA MANUAL POR LOTES ----------
   public void registrarSalidaPorLotes(String usuario, String motivo, List<SalidaAsignacion> asignaciones) throws Exception {
-    try (Connection c = Db.get()) {
+    try (Connection c = connections.get()) {
       c.setAutoCommit(false);
       try {
         for (SalidaAsignacion a : asignaciones) {

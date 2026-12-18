@@ -216,6 +216,10 @@
     </div>
 
     <script th:inline="javascript">
+        function escHtml(v) {
+            return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
         const MSG = {
             errStats: /*[[#{vencimientos.error.stats}]]*/ 'Error loading statistics',
             errLoad: /*[[#{vencimientos.error.load}]]*/ 'Error loading expirations',
@@ -313,8 +317,8 @@
 
                     return `
                         <tr class="${rowClass}">
-                            <td><strong>${item.nombre}</strong></td>
-                            <td>${item.codigoBarra || '-'}</td>
+                            <td><strong>${escHtml(item.nombre)}</strong></td>
+                            <td>${escHtml(item.codigoBarra || '-')}</td>
                             <td>${item.fechaLote || '-'}</td>
                             <td><strong>${item.fechaFormateada}</strong></td>
                             <td>${diasText}</td>

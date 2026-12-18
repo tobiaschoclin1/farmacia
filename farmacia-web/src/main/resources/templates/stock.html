@@ -177,8 +177,20 @@
             noLots: /*[[#{stock.lots.empty}]]*/ 'No lots with stock for this product',
             noExpiry: /*[[#{stock.lots.no.expiry}]]*/ 'No expiry date',
             errLoad: /*[[#{stock.error.load}]]*/ 'Error loading stock',
-            errLots: /*[[#{stock.error.lots}]]*/ 'Error loading product lots'
+            errLots: /*[[#{stock.error.lots}]]*/ 'Error loading product lots',
+            lotDate: /*[[#{stock.lots.date}]]*/ 'Batch date',
+            expiryDate: /*[[#{vencimientos.table.expiry.date}]]*/ 'Expiry date',
+            quantity: /*[[#{common.quantity}]]*/ 'Quantity',
+            unitCost: /*[[#{entradas.costo}]]*/ 'Unit cost',
+            supplier: /*[[#{entradas.proveedor}]]*/ 'Supplier'
         };
+
+        function escHtml(v) {
+            return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        const pesos = new Intl.NumberFormat(document.documentElement.lang === 'en' ? 'en-US' : 'es-AR',
+            { style: 'currency', currency: 'ARS', currencyDisplay: 'narrowSymbol' });
 
         let stockData = [];
 
@@ -236,14 +248,14 @@
 
                 return `
                     <tr class="${rowClass}">
-                        <td><strong>${item.nombre}</strong></td>
-                        <td>${item.codigoBarra || '-'}</td>
-                        <td>${item.unidadBase}</td>
+                        <td><strong>${escHtml(item.nombre)}</strong></td>
+                        <td>${escHtml(item.codigoBarra || '-')}</td>
+                        <td>${escHtml(item.unidadBase)}</td>
                         <td><strong>${item.stockActual}</strong></td>
                         <td>${item.stockMinimo}</td>
                         <td>${estadoBadge}</td>
                         <td>
-                            <button onclick="verLotes(${item.id}, '${item.nombre}')" class="button small">
+                            <button type="button" onclick="verLotes(${item.id})" class="button small">
                                 ${MSG.viewLots}
                             </button>
                         </td>
@@ -255,7 +267,9 @@
             document.getElementById('stock-table').style.display = 'block';
         }
 
-        async function verLotes(productoId, nombreProducto) {
+        async function verLotes(productoId) {
+            const producto = stockData.find(p => p.id === productoId);
+            const nombreProducto = producto ? producto.nombre : '';
             try {
                 const response = await fetch(`/api/stock/lotes?productoId=${productoId}`);
                 const lotes = await response.json();
@@ -270,32 +284,38 @@
                     `;
                 } else {
                     content.innerHTML = `
-                        <h3 style="margin-bottom: 16px; color: var(--text-primary);">${nombreProducto}</h3>
+                        <h3 style="margin-bottom: 16px; color: var(--text-primary);">${escHtml(nombreProducto)}</h3>
+                        <div style="overflow-x: auto;">
                         <table style="margin-top: 0;">
                             <thead>
                                 <tr>
-                                    <th th:text="#{stock.lots.date}">Batch Date</th>
-                                    <th th:text="#{vencimientos.table.expiry.date}">Expiry Date</th>
-                                    <th th:text="#{common.quantity}">Quantity</th>
+                                    <th>${MSG.lotDate}</th>
+                                    <th>${MSG.expiryDate}</th>
+                                    <th>${MSG.quantity}</th>
+                                    <th>${MSG.unitCost}</th>
+                                    <th>${MSG.supplier}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 ${lotes.map(lote => `
                                     <tr>
-                                        <td>${lote.fechaLote || '-'}</td>
-                                        <td>${lote.fechaVencimiento || MSG.noExpiry}</td>
+                                        <td>${escHtml(lote.fechaLote || '-')}</td>
+                                        <td>${escHtml(lote.fechaVencimiento || MSG.noExpiry)}</td>
                                         <td><strong>${lote.cantidad}</strong></td>
+                                        <td>${lote.costoUnitario != null ? pesos.format(lote.costoUnitario) : '-'}</td>
+                                        <td>${escHtml(lote.proveedor || '-')}</td>
                                     </tr>
                                 `).join('')}
                             </tbody>
                         </table>
+                        </div>
                     `;
                 }
 
                 document.getElementById('lotesModal').style.display = 'flex';
             } catch (error) {
                 console.error('Error loading lots:', error);
-                alert(MSG.errLots);
+                window.notify(MSG.errLots, true);
             }
         }
 

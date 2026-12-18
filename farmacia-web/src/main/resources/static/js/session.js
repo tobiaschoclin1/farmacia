@@ -53,10 +53,10 @@
             el.textContent = user.nombre || 'Usuario';
         });
 
-        // Actualizar rol
+        // Actualizar rol (etiqueta legible, no el código interno)
         const roleElements = document.querySelectorAll('.sidebar-profile-role');
         roleElements.forEach(el => {
-            el.textContent = user.rol || 'Usuario';
+            el.textContent = window.rolLabel(user.rol);
         });
 
         // Actualizar avatar con iniciales
@@ -99,6 +99,71 @@
         }
     };
 
+    const ES = !(document.documentElement.lang || 'es').toLowerCase().startsWith('en');
+
+    // Nombre visible de cada rol
+    window.rolLabel = function(rol) {
+        if (rol === 'ADMINISTRADOR') return ES ? 'Administrador' : 'Administrator';
+        return ES ? 'Usuario' : 'User';
+    };
+
+    // Vuelve a leer el usuario del servidor (después de editar el perfil)
+    window.refreshCurrentUser = async function() {
+        sessionStorage.removeItem('user');
+        currentUser = null;
+        const user = await getCurrentUser();
+        await updateUserProfile();
+        return user;
+    };
+
+    // Aviso flotante común a todas las pantallas (mismo estilo que Liquidaciones)
+    window.notify = function(message, isError) {
+        let box = document.getElementById('app-toasts');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'app-toasts';
+            box.className = 'lq-toasts';
+            box.setAttribute('aria-live', 'polite');
+            document.body.appendChild(box);
+        }
+        const el = document.createElement('div');
+        el.className = 'lq-toast' + (isError ? ' error' : '');
+        el.setAttribute('role', isError ? 'alert' : 'status');
+        el.textContent = message;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), isError ? 6000 : 3500);
+    };
+
+    // Menú lateral en pantallas chicas: botón hamburguesa + fondo para cerrar
+    function setupMobileMenu() {
+        const sidebar = document.querySelector('.sidebar');
+        if (!sidebar || document.querySelector('.mobile-menu-toggle')) return;
+
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'mobile-menu-toggle';
+        toggle.setAttribute('aria-label', ES ? 'Abrir menú' : 'Open menu');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.innerHTML = '<svg fill="none" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24">'
+            + '<line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line>'
+            + '<line x1="3" y1="18" x2="21" y2="18"></line></svg>';
+
+        const overlay = document.createElement('div');
+        overlay.className = 'mobile-overlay';
+
+        const setOpen = open => {
+            sidebar.classList.toggle('mobile-open', open);
+            overlay.classList.toggle('active', open);
+            toggle.setAttribute('aria-expanded', String(open));
+        };
+        toggle.addEventListener('click', () => setOpen(!sidebar.classList.contains('mobile-open')));
+        overlay.addEventListener('click', () => setOpen(false));
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
+
+        document.body.appendChild(overlay);
+        document.body.appendChild(toggle);
+    }
+
     // Cerrar sesión
     window.logout = function() {
         sessionStorage.removeItem('user');
@@ -110,9 +175,11 @@
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', updateUserProfile);
         document.addEventListener('DOMContentLoaded', updateAdminUi);
+        document.addEventListener('DOMContentLoaded', setupMobileMenu);
     } else {
         updateUserProfile();
         updateAdminUi();
+        setupMobileMenu();
     }
 
     // Exponer función globalmente

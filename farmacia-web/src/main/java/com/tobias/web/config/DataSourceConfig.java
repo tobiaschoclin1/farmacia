@@ -44,6 +44,15 @@ public class DataSourceConfig {
             throw new RuntimeException("PostgreSQL driver not found in classpath", e);
         }
 
+        // SQLite (perfil dev): crear la carpeta del archivo si todavía no existe
+        if (cleanUrl.startsWith("jdbc:sqlite:")) {
+            String archivo = cleanUrl.substring("jdbc:sqlite:".length()).split("\\?")[0];
+            java.io.File padre = new java.io.File(archivo).getAbsoluteFile().getParentFile();
+            if (padre != null && !padre.exists() && !padre.mkdirs()) {
+                throw new IllegalStateException("No se pudo crear la carpeta de la base SQLite: " + padre);
+            }
+        }
+
         HikariConfig config = new HikariConfig();
         config.setJdbcUrl(cleanUrl);
         config.setUsername(finalUsername);

@@ -13,7 +13,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 /**
@@ -22,8 +21,6 @@ import java.util.*;
  * o como milisegundos (según cómo las escribió el driver).
  */
 public class LiquidacionDao {
-
-  private static final DateTimeFormatter SQLITE_TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
   private final ConnectionProvider connections;
 
@@ -278,19 +275,12 @@ public class LiquidacionDao {
     return LocalDate.parse(s.length() >= 10 ? s.substring(0, 10) : s);
   }
 
-  private static boolean isSqlite(Connection c) {
-    return DatabaseDialect.detect(c) == DatabaseDialect.DatabaseType.SQLITE;
-  }
-
   private static void setDate(Connection c, PreparedStatement ps, int i, LocalDate d) throws SQLException {
-    if (isSqlite(c)) ps.setString(i, d.toString());
-    else ps.setObject(i, d);
+    DatabaseDialect.setDate(c, ps, i, d);
   }
 
   private static void setTimestamp(Connection c, PreparedStatement ps, int i, LocalDateTime t) throws SQLException {
-    LocalDateTime seg = t.withNano(0);
-    if (isSqlite(c)) ps.setString(i, seg.format(SQLITE_TS));
-    else ps.setObject(i, seg);
+    DatabaseDialect.setTimestamp(c, ps, i, t);
   }
 
   private static void setDecimal(PreparedStatement ps, int i, BigDecimal v) throws SQLException {

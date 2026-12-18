@@ -22,17 +22,16 @@ public class ProductController {
         String sql = """
             SELECT id, codigo_barra, nombre, unidad_base, unidades_por_caja, stock_minimo, activo
             FROM productos
-            WHERE (? IS NULL OR nombre LIKE ? OR codigo_barra LIKE ?)
+            WHERE (LOWER(nombre) LIKE ? OR LOWER(COALESCE(codigo_barra, '')) LIKE ?)
             ORDER BY nombre
             """;
 
         try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
 
-            String f = (filtro == null || filtro.isBlank()) ? null : "%" + filtro.trim() + "%";
+            String f = (filtro == null || filtro.isBlank()) ? "%" : "%" + filtro.trim().toLowerCase() + "%";
             ps.setString(1, f);
             ps.setString(2, f);
-            ps.setString(3, f);
 
             try (ResultSet rs = ps.executeQuery()) {
                 List<Product> products = new ArrayList<>();
@@ -80,7 +79,25 @@ public class ProductController {
     }
 
     @PostMapping
-    public Product create(@RequestBody Product product) throws Exception {
+    public org.springframework.http.ResponseEntity<?> create(@RequestBody Product product) throws Exception {
+        if (product.getNombre() == null || product.getNombre().isBlank()) {
+            return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("error", "El nombre es obligatorio"));
+        }
+        if (product.getStockMinimo() != null && product.getStockMinimo() < 0) {
+            return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("error", "El stock mínimo no puede ser negativo"));
+        }
+        if (product.getCodigoBarra() != null && !product.getCodigoBarra().isBlank()) {
+            try (Connection c = dataSource.getConnection();
+                 PreparedStatement ps = c.prepareStatement("SELECT 1 FROM productos WHERE codigo_barra = ?")) {
+                ps.setString(1, product.getCodigoBarra().trim());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        return org.springframework.http.ResponseEntity.status(409)
+                            .body(java.util.Map.of("error", "Ya existe un producto con ese código de barras"));
+                    }
+                }
+            }
+        }
         String sql = """
             INSERT INTO productos(codigo_barra, nombre, unidad_base, unidades_por_caja, stock_minimo, activo)
             VALUES(?,?,?,?,?,?)
@@ -89,8 +106,8 @@ public class ProductController {
         try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
-            ps.setString(1, emptyToNull(product.getCodigoBarra()));
-            ps.setString(2, product.getNombre());
+            ps.setString(1, emptyToNull(product.getCodigoBarra() == null ? null : product.getCodigoBarra().trim()));
+            ps.setString(2, product.getNombre().trim());
             ps.setString(3, product.getUnidadBase());
             if (product.getUnidadesPorCaja() == null) {
                 ps.setNull(4, Types.INTEGER);
@@ -107,7 +124,7 @@ public class ProductController {
                     product.setId(keys.getInt(1));
                 }
             }
-            return product;
+            return org.springframework.http.ResponseEntity.ok(product);
         }
     }
 
@@ -121,8 +138,8 @@ public class ProductController {
         try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
 
-            ps.setString(1, emptyToNull(product.getCodigoBarra()));
-            ps.setString(2, product.getNombre());
+            ps.setString(1, emptyToNull(product.getCodigoBarra() == null ? null : product.getCodigoBarra().trim()));
+            ps.setString(2, product.getNombre().trim());
             ps.setString(3, product.getUnidadBase());
             if (product.getUnidadesPorCaja() == null) {
                 ps.setNull(4, Types.INTEGER);

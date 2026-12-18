@@ -169,7 +169,7 @@
                         </div>
 
                         <!-- Stock bajo -->
-                        <div class="card">
+                        <div class="card" id="stock-bajo-card">
                             <div class="card-title">
                                 <svg width="20" height="20" fill="none" stroke="#D97066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
@@ -199,7 +199,7 @@
                 outOfStock: [[#{dashboard.kpi.out.of.stock}]],
                 outOfStockDesc: [[#{dashboard.kpi.out.of.stock.desc}]],
                 expiringSoon: [[#{dashboard.kpi.expiring.soon}]],
-                expiringSoonDesc: [[#{dashboard.kpi.expiring.soon.desc}]]
+                expiringSoonDesc: [[#{dashboard.kpi.expiring.soon.desc.n}]]
             },
             expiringEmpty: [[#{dashboard.expiring.empty}]],
             lowStockEmpty: [[#{dashboard.low.stock.empty}]],
@@ -246,6 +246,10 @@
             `
         };
 
+        function escHtml(v) {
+            return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
         // Función para convertir hex a rgba
         function hexToRgba(hex, opacity) {
             const r = parseInt(hex.slice(1, 3), 16);
@@ -265,8 +269,10 @@
                     { title: messages.kpi.inStock, value: data.enStock, desc: messages.kpi.inStockDesc, color: '#5F9B8D', icon: icons.checkCircle(24, '#5F9B8D'), link: '/stock?estado=EN_STOCK' },
                     { title: messages.kpi.lowStock, value: data.stockBajo, desc: messages.kpi.lowStockDesc, color: '#E89B4F', icon: icons.alertTriangle(24, '#E89B4F'), link: '/stock?estado=STOCK_BAJO' },
                     { title: messages.kpi.outOfStock, value: data.sinStock, desc: messages.kpi.outOfStockDesc, color: '#D97066', icon: icons.xCircle(24, '#D97066'), link: '/stock?estado=SIN_STOCK' },
-                    { title: messages.kpi.expiringSoon, value: data.proxVencer, desc: messages.kpi.expiringSoonDesc, color: '#E89B4F', icon: icons.clock(24, '#E89B4F'), link: '/vencimientos?dias=30&estado=VENCE_PRONTO' }
+                    { title: messages.kpi.expiringSoon, value: data.proxVencer, desc: messages.kpi.expiringSoonDesc.replace('{0}', data.diasAlerta), color: '#E89B4F', icon: icons.clock(24, '#E89B4F'), link: '/vencimientos?dias=' + data.diasAlerta + '&estado=VENCE_PRONTO' }
                 ];
+                // Si las alertas de stock bajo están apagadas en Configuración, no se muestran
+                document.getElementById('stock-bajo-card').style.display = data.alertaStockBajo === false ? 'none' : '';
 
                 const grid = document.getElementById('kpis-grid');
                 grid.innerHTML = kpis.map(kpi => `
@@ -306,7 +312,7 @@
                     <div class="alert-item warning">
                         <div class="alert-icon">${icons.clock(18, '#E89B4F')}</div>
                         <div class="alert-info">
-                            <div class="nombre">${item.nombre}</div>
+                            <div class="nombre">${escHtml(item.nombre)}</div>
                             <div class="detalle">${item.fechaFormateada} • ${item.diasRestantes} ${messages.days} • ${item.cantidad} ${messages.units}</div>
                         </div>
                     </div>
@@ -338,7 +344,7 @@
                     <div class="alert-item danger">
                         <div class="alert-icon">${icons.alertTriangle(18, '#D97066')}</div>
                         <div class="alert-info">
-                            <div class="nombre">${item.nombre}</div>
+                            <div class="nombre">${escHtml(item.nombre)}</div>
                             <div class="detalle">${messages.stock}: ${item.cantidadActual} / ${item.stockMinimo} • ${item.porcentaje}% ${messages.percentage}</div>
                         </div>
                     </div>

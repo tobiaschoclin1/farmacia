@@ -1,6 +1,5 @@
 package com.tobias.dao;
 
-import com.tobias.db.Db;
 import com.tobias.model.Product;
 
 import java.sql.*;
@@ -9,6 +8,19 @@ import java.util.List;
 
 public class ProductDao {
 
+  private final com.tobias.db.ConnectionProvider connections;
+
+  /** Usa la conexión por defecto (variables de entorno o SQLite local). */
+  public ProductDao() {
+    this(com.tobias.db.Db::get);
+  }
+
+  /** @param connections fuente de conexiones (en la web, el DataSource de Spring) */
+  public ProductDao(com.tobias.db.ConnectionProvider connections) {
+    this.connections = connections;
+  }
+
+
   public List<Product> findAll(String filtro) throws Exception {
     String sql = """
       SELECT id, codigo_barra, nombre, unidad_base, unidades_por_caja, stock_minimo, activo
@@ -16,7 +28,7 @@ public class ProductDao {
       WHERE (? IS NULL OR nombre LIKE ? OR codigo_barra LIKE ?)
       ORDER BY nombre
     """;
-    try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
+    try (Connection c = connections.get(); PreparedStatement ps = c.prepareStatement(sql)) {
       String f = (filtro == null || filtro.isBlank()) ? null : "%" + filtro.trim() + "%";
       ps.setString(1, f); ps.setString(2, f); ps.setString(3, f);
       try (ResultSet rs = ps.executeQuery()) {
@@ -39,7 +51,7 @@ public class ProductDao {
 
   public Product findByCodigoBarra(String codigo) throws Exception {
     String sql = "SELECT id, codigo_barra, nombre, unidad_base, unidades_por_caja, stock_minimo, activo FROM productos WHERE codigo_barra = ?";
-    try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
+    try (Connection c = connections.get(); PreparedStatement ps = c.prepareStatement(sql)) {
       ps.setString(1, codigo);
       try (ResultSet rs = ps.executeQuery()) {
         if (rs.next()) {
@@ -63,7 +75,7 @@ public class ProductDao {
       INSERT INTO productos(codigo_barra, nombre, unidad_base, unidades_por_caja, stock_minimo, activo)
       VALUES(?,?,?,?,?,?)
     """;
-    try (Connection c = Db.get();
+    try (Connection c = connections.get();
          PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
       ps.setString(1, emptyToNull(p.getCodigoBarra()));
       ps.setString(2, p.getNombre());
@@ -82,7 +94,7 @@ public class ProductDao {
       UPDATE productos SET codigo_barra=?, nombre=?, unidad_base=?, unidades_por_caja=?, stock_minimo=?, activo=?
       WHERE id=?
     """;
-    try (Connection c = Db.get(); PreparedStatement ps = c.prepareStatement(sql)) {
+    try (Connection c = connections.get(); PreparedStatement ps = c.prepareStatement(sql)) {
       ps.setString(1, emptyToNull(p.getCodigoBarra()));
       ps.setString(2, p.getNombre());
       ps.setString(3, p.getUnidadBase());
@@ -95,7 +107,7 @@ public class ProductDao {
   }
 
   public void delete(int id) throws Exception {
-    try (Connection c = Db.get();
+    try (Connection c = connections.get();
          PreparedStatement ps = c.prepareStatement("DELETE FROM productos WHERE id=?")) {
       ps.setInt(1, id);
       ps.executeUpdate();

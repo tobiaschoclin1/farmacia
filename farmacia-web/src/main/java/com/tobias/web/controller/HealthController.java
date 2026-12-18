@@ -1,6 +1,5 @@
 package com.tobias.web.controller;
 
-import com.tobias.db.Db;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +11,12 @@ import java.util.Map;
 
 @RestController
 public class HealthController {
+
+    private final javax.sql.DataSource dataSource;
+
+    public HealthController(javax.sql.DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
 
     private static final Logger logger = LoggerFactory.getLogger(HealthController.class);
 
@@ -29,7 +34,7 @@ public class HealthController {
 
         try {
             logger.info("Verificando conexión a base de datos...");
-            Connection conn = Db.get();
+            Connection conn = dataSource.getConnection();
 
             if (conn != null && !conn.isClosed()) {
                 String dbProductName = conn.getMetaData().getDatabaseProductName();

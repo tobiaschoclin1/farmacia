@@ -65,11 +65,6 @@ abstract class LiquidacionServiceIntegrationTest {
       // Lote que vence en 20 días, 500 u, costo $10, sin proveedor
       loteId = insertar(c, "INSERT INTO lotes (producto_id, fecha_lote, fecha_vencimiento, costo_unitario) VALUES (?,?,?,?)",
           productoId, fecha(hoy.minusDays(100)), fecha(hoy.plusDays(20)), new BigDecimal("10.00"));
-      // V5 de SQLite deja una fila huérfana en stock_lote (lote_id 30) que "adopta" el lote nuevo; se limpia acá.
-      try (PreparedStatement ps = c.prepareStatement("DELETE FROM stock_lote WHERE lote_id = ?")) {
-        ps.setInt(1, loteId);
-        ps.executeUpdate();
-      }
       insertar(c, "INSERT INTO stock_lote (lote_id, cantidad_base) VALUES (?, ?)", loteId, 500);
       // 180 u vendidas en la ventana (2 u/día) + una salida fuera de ventana que no cuenta
       Object ts = timestamp(LocalDateTime.now().minusDays(10).withNano(0));

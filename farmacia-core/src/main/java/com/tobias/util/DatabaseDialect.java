@@ -134,4 +134,36 @@ public class DatabaseDialect {
             default -> String.format("(%s - %s)", date1, date2);
         };
     }
+
+    /** true si la conexión es SQLite. */
+    public static boolean isSqlite(Connection connection) {
+        return detect(connection) == DatabaseType.SQLITE;
+    }
+
+    /**
+     * Enlaza una fecha de forma compatible: en SQLite como texto ISO (yyyy-MM-dd), que es como la guardan
+     * las migraciones y permite comparar por texto; en PostgreSQL como DATE.
+     */
+    public static void setDate(Connection connection, java.sql.PreparedStatement ps, int index,
+                               java.time.LocalDate date) throws java.sql.SQLException {
+        if (date == null) {
+            ps.setNull(index, java.sql.Types.DATE);
+        } else if (isSqlite(connection)) {
+            ps.setString(index, date.toString());
+        } else {
+            ps.setObject(index, date);
+        }
+    }
+
+    /** Igual que setDate, para fecha y hora (SQLite: yyyy-MM-dd HH:mm:ss). */
+    public static void setTimestamp(Connection connection, java.sql.PreparedStatement ps, int index,
+                                    java.time.LocalDateTime dateTime) throws java.sql.SQLException {
+        if (dateTime == null) {
+            ps.setNull(index, java.sql.Types.TIMESTAMP);
+        } else if (isSqlite(connection)) {
+            ps.setString(index, dateTime.withNano(0).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+        } else {
+            ps.setObject(index, dateTime.withNano(0));
+        }
+    }
 }

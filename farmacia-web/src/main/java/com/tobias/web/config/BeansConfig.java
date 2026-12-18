@@ -1,6 +1,8 @@
 package com.tobias.web.config;
 
+import com.tobias.dao.ConfiguracionDao;
 import com.tobias.dao.LiquidacionDao;
+import com.tobias.db.SqliteUsuariosLegacyFix;
 import com.tobias.dao.ProductDao;
 import com.tobias.dao.UsuarioDao;
 import com.tobias.service.AuthService;
@@ -18,13 +20,13 @@ import java.time.ZoneId;
 public class BeansConfig {
 
     @Bean
-    public UsuarioDao usuarioDao() {
-        return new UsuarioDao();
+    public UsuarioDao usuarioDao(DataSource dataSource) {
+        return new UsuarioDao(dataSource::getConnection);
     }
 
     @Bean
-    public ProductDao productDao() {
-        return new ProductDao();
+    public ProductDao productDao(DataSource dataSource) {
+        return new ProductDao(dataSource::getConnection);
     }
 
     @Bean
@@ -33,8 +35,19 @@ public class BeansConfig {
     }
 
     @Bean
-    public StockService stockService() {
-        return new StockService();
+    public StockService stockService(DataSource dataSource) {
+        return new StockService(dataSource::getConnection);
+    }
+
+    @Bean
+    public ConfiguracionDao configuracionDao(DataSource dataSource) {
+        return new ConfiguracionDao(dataSource::getConnection);
+    }
+
+    /** Callback de Flyway: repara bases SQLite viejas antes de V6 (Spring Boot lo registra solo). */
+    @Bean
+    public SqliteUsuariosLegacyFix sqliteUsuariosLegacyFix() {
+        return new SqliteUsuariosLegacyFix();
     }
 
     @Bean

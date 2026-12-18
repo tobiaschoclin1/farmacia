@@ -124,12 +124,12 @@
 
                 <div style="margin-bottom: 20px;">
                     <label class="form-label" style="display: block; margin-bottom: 8px;" th:text="#{entradas.form.user}">User</label>
-                    <input type="text" id="usuario" th:placeholder="#{entradas.user.placeholder}" value="Sistema Web">
+                    <input type="text" id="usuario" th:placeholder="#{entradas.user.placeholder}" value="">
                 </div>
 
                 <div style="margin-bottom: 20px;">
                     <label class="form-label" style="display: block; margin-bottom: 8px;" th:text="#{entradas.form.search}">Search product</label>
-                    <div style="display: flex; gap: 12px;">
+                    <div class="search-row">
                         <input type="text" id="search-producto" th:placeholder="#{entradas.search.placeholder}" style="flex: 1;">
                         <button onclick="buscarProducto()" th:text="#{common.search}">Search</button>
                     </div>
@@ -149,9 +149,11 @@
                     <button onclick="registrarEntrada()" class="button success" id="btn-registrar" th:text="#{entradas.button.register}">Register Entry</button>
                 </div>
             </div>
+            </div>
         </main>
     </div>
 
+    <script src="/js/session.js"></script>
     <script th:inline="javascript">
         const MSG = {
             code: /*[[#{common.code}]]*/ 'Code',
@@ -161,6 +163,10 @@
             batchDate: /*[[#{entradas.field.batch.date}]]*/ 'Batch date',
             expiryOpt: /*[[#{entradas.field.expiry.optional}]]*/ 'Expiry date (optional)',
             quantity: /*[[#{common.quantity}]]*/ 'Quantity',
+            cost: /*[[#{entradas.costo}]]*/ 'Unit cost',
+            costHint: /*[[#{entradas.costo.hint}]]*/ 'Optional',
+            supplier: /*[[#{entradas.proveedor}]]*/ 'Supplier',
+            noSupplier: /*[[#{entradas.proveedor.none}]]*/ 'No supplier',
             emptyAlert: /*[[#{entradas.alert.empty}]]*/ 'You must add at least one product',
             registering: /*[[#{entradas.button.registering}]]*/ 'Registering...',
             register: /*[[#{entradas.button.register}]]*/ 'Register Entry',
@@ -170,31 +176,49 @@
         };
 
         let itemsEntrada = [];
+        let resultadosBusqueda = [];
+        let proveedores = [];
+
+        function esc(v) {
+            return String(v == null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/\x27/g, '&#39;');
+        }
+
+        function hoyLocal() {
+            const d = new Date();
+            d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+            return d.toISOString().split('T')[0];
+        }
+
+        async function cargarProveedores() {
+            try {
+                const res = await fetch('/api/proveedores');
+                if (res.ok) proveedores = await res.json();
+            } catch (e) {
+                console.error('Error al cargar proveedores:', e);
+            }
+        }
 
         async function buscarProducto() {
-            const search = document.getElementById('search-producto').value;
+            const search = document.getElementById('search-producto').value.trim();
             if (!search) return;
-
             try {
                 const response = await fetch(`/api/productos?filtro=${encodeURIComponent(search)}`);
                 const productos = await response.json();
-
                 const results = document.getElementById('search-results');
-                if (productos.length === 0) {
-                    results.innerHTML = `<p style="color: var(--text-secondary);">${MSG.searchNone}</p>`;
+                resultadosBusqueda = productos.filter(p => p.activo !== false).slice(0, 8);
+                if (resultadosBusqueda.length === 0) {
+                    results.innerHTML = `<p style="color: var(--text-secondary);">${esc(MSG.searchNone)}</p>`;
                     return;
                 }
-
                 results.innerHTML = `
-                    <div style="max-height: 200px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 8px;">
-                        ${productos.slice(0, 5).map(p => `
-                            <div onclick="agregarProducto(${p.id}, '${p.nombre}')"
-                                 style="padding: 12px; cursor: pointer; border-radius: 8px; margin-bottom: 4px;"
-                                 onmouseover="this.style.backgroundColor='var(--surface-hover)'"
-                                 onmouseout="this.style.backgroundColor='transparent'">
-                                <strong>${p.nombre}</strong>
-                                ${p.codigoBarra ? `<br><small style="color: var(--text-secondary);">${MSG.code}: ${p.codigoBarra}</small>` : ''}
-                            </div>
+                    <div class="search-results-list">
+                        ${resultadosBusqueda.map((p, i) => `
+                            <button type="button" class="search-result" onclick="seleccionarResultado(${i})">
+                                <strong>${esc(p.nombre)}</strong>
+                                ${p.codigoBarra ? `<small>${esc(MSG.code)}: ${esc(p.codigoBarra)}</small>` : ''}
+                            </button>
                         `).join('')}
                     </div>
                 `;
@@ -203,23 +227,22 @@
             }
         }
 
-        function agregarProducto(id, nombre) {
-            // Verificar si ya existe
-            if (itemsEntrada.find(i => i.productoId === id)) {
-                alert(MSG.already);
+        function seleccionarResultado(i) {
+            const p = resultadosBusqueda[i];
+            if (!p) return;
+            if (itemsEntrada.find(it => it.productoId === p.id)) {
+                window.notify(MSG.already, true);
                 return;
             }
-
-            const hoy = new Date().toISOString().split('T')[0];
-
             itemsEntrada.push({
-                productoId: id,
-                nombre: nombre,
-                fechaLote: hoy,
+                productoId: p.id,
+                nombre: p.nombre,
+                fechaLote: hoyLocal(),
                 fechaVencimiento: '',
-                cantidad: 1
+                cantidad: 1,
+                costoUnitario: '',
+                proveedorId: ''
             });
-
             document.getElementById('search-results').innerHTML = '';
             document.getElementById('search-producto').value = '';
             renderItems();
@@ -228,35 +251,47 @@
         function renderItems() {
             const container = document.getElementById('items-container');
             const emptyState = document.getElementById('empty-state');
-
             if (itemsEntrada.length === 0) {
                 container.innerHTML = '';
                 emptyState.style.display = 'block';
                 return;
             }
-
             emptyState.style.display = 'none';
+            const opciones = sel => [`<option value="">${esc(MSG.noSupplier)}</option>`]
+                .concat(proveedores.map(pr =>
+                    `<option value="${pr.id}" ${String(pr.id) === String(sel) ? 'selected' : ''}>${esc(pr.nombre)}</option>`))
+                .join('');
             container.innerHTML = itemsEntrada.map((item, index) => `
-                <div class="card" style="margin-bottom: 12px; padding: 16px; background: var(--surface-hover);">
-                    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 12px;">
-                        <strong style="font-size: 16px;">${item.nombre}</strong>
-                        <button onclick="eliminarItem(${index})" class="button danger small">${MSG.remove}</button>
+                <div class="card entry-item">
+                    <div class="entry-item-head">
+                        <strong>${esc(item.nombre)}</strong>
+                        <button type="button" onclick="eliminarItem(${index})" class="button danger small">${esc(MSG.remove)}</button>
                     </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+                    <div class="entry-item-grid">
                         <div>
-                            <label class="form-label" style="display: block; margin-bottom: 4px; font-size: 12px;">${MSG.batchDate}</label>
-                            <input type="date" value="${item.fechaLote}"
+                            <label class="form-label">${esc(MSG.batchDate)}</label>
+                            <input type="date" value="${esc(item.fechaLote)}"
                                    onchange="itemsEntrada[${index}].fechaLote = this.value">
                         </div>
                         <div>
-                            <label class="form-label" style="display: block; margin-bottom: 4px; font-size: 12px;">${MSG.expiryOpt}</label>
-                            <input type="date" value="${item.fechaVencimiento}"
+                            <label class="form-label">${esc(MSG.expiryOpt)}</label>
+                            <input type="date" value="${esc(item.fechaVencimiento)}"
                                    onchange="itemsEntrada[${index}].fechaVencimiento = this.value">
                         </div>
                         <div>
-                            <label class="form-label" style="display: block; margin-bottom: 4px; font-size: 12px;">${MSG.quantity}</label>
-                            <input type="number" min="1" value="${item.cantidad}"
-                                   onchange="itemsEntrada[${index}].cantidad = parseInt(this.value)">
+                            <label class="form-label">${esc(MSG.quantity)}</label>
+                            <input type="number" min="1" step="1" value="${esc(item.cantidad)}"
+                                   onchange="itemsEntrada[${index}].cantidad = parseInt(this.value, 10)">
+                        </div>
+                        <div>
+                            <label class="form-label">${esc(MSG.cost)}</label>
+                            <input type="number" min="0" step="0.01" inputmode="decimal" value="${esc(item.costoUnitario)}"
+                                   placeholder="$" title="${esc(MSG.costHint)}"
+                                   onchange="itemsEntrada[${index}].costoUnitario = this.value">
+                        </div>
+                        <div class="entry-item-wide">
+                            <label class="form-label">${esc(MSG.supplier)}</label>
+                            <select onchange="itemsEntrada[${index}].proveedorId = this.value">${opciones(item.proveedorId)}</select>
                         </div>
                     </div>
                 </div>
@@ -270,6 +305,7 @@
 
         function limpiarFormulario() {
             itemsEntrada = [];
+            resultadosBusqueda = [];
             document.getElementById('search-producto').value = '';
             document.getElementById('search-results').innerHTML = '';
             renderItems();
@@ -277,47 +313,55 @@
 
         async function registrarEntrada() {
             if (itemsEntrada.length === 0) {
-                alert(MSG.emptyAlert);
+                window.notify(MSG.emptyAlert, true);
                 return;
             }
-
-            const usuario = document.getElementById('usuario').value || 'Sistema Web';
+            const usuario = document.getElementById('usuario').value.trim() || 'Sistema Web';
             const btn = document.getElementById('btn-registrar');
             btn.disabled = true;
             btn.textContent = MSG.registering;
-
             try {
+                const items = itemsEntrada.map(it => ({
+                    productoId: it.productoId,
+                    fechaLote: it.fechaLote,
+                    fechaVencimiento: it.fechaVencimiento,
+                    cantidad: it.cantidad,
+                    costoUnitario: it.costoUnitario === '' ? null : Number(it.costoUnitario),
+                    proveedorId: it.proveedorId === '' ? null : Number(it.proveedorId)
+                }));
                 const response = await fetch('/api/entradas', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        usuario: usuario,
-                        items: itemsEntrada
-                    })
+                    body: JSON.stringify({ usuario, items })
                 });
-
-                const result = await response.json();
-
+                const result = await response.json().catch(() => ({}));
                 if (response.ok) {
-                    alert(MSG.success);
+                    window.notify(MSG.success);
                     limpiarFormulario();
                 } else {
-                    alert('Error: ' + (result.error || MSG.unknown));
+                    window.notify(result.error || MSG.unknown, true);
                 }
             } catch (error) {
                 console.error('Error registering entry:', error);
-                alert(MSG.errRegister);
+                window.notify(MSG.errRegister, true);
             } finally {
                 btn.disabled = false;
                 btn.textContent = MSG.register;
             }
         }
 
-        // Buscar al presionar Enter
-        document.getElementById('search-producto').addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') buscarProducto();
+        document.getElementById('search-producto').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); buscarProducto(); }
         });
+
+        // Usuario que registra: por defecto, el de la sesión
+        (async () => {
+            const u = await window.getCurrentUser();
+            const campo = document.getElementById('usuario');
+            if (u && !campo.value) campo.value = u.nombre || u.email;
+        })();
+        cargarProveedores();
     </script>
-    <script src="/js/session.js"></script>
+
 </body>
 </html>

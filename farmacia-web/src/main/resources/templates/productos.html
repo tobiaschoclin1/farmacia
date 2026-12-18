@@ -302,7 +302,19 @@
             inactive: /*[[#{common.inactive}]]*/ 'Inactive'
         };
 
+        // Stock mínimo sugerido para productos nuevos (Configuración)
+        let stockMinimoDefault = null;
+        fetch('/api/configuracion')
+            .then(r => r.ok ? r.json() : null)
+            .then(d => { if (d && d.valores) stockMinimoDefault = d.valores['stock.minimo_default']; })
+            .catch(() => {});
+
+        function escHtml(v) {
+            return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
         function openModal() {
+            if (stockMinimoDefault != null) document.getElementById('stockMinimo').value = stockMinimoDefault;
             document.getElementById('productoModal').style.display = 'block';
             document.getElementById('nombre').focus();
         }
@@ -348,13 +360,14 @@
                 if (response.ok) {
                     closeModal();
                     loadProductos(); // Recargar lista
-                    alert(MSG.created);
+                    window.notify(MSG.created);
                 } else {
-                    alert(MSG.errCreate);
+                    const err = await response.json().catch(() => ({}));
+                    window.notify(err.error || MSG.errCreate, true);
                 }
             } catch (error) {
                 console.error('Error:', error);
-                alert(MSG.errConn);
+                window.notify(MSG.errConn, true);
             } finally {
                 submitButton.disabled = false;
                 submitButton.textContent = MSG.saveLabel;
@@ -372,9 +385,9 @@
                 const tbody = document.getElementById('productos-body');
                 tbody.innerHTML = productos.map(p => `
                     <tr>
-                        <td>${p.codigoBarra || '-'}</td>
-                        <td><strong>${p.nombre}</strong></td>
-                        <td>${p.unidadBase}</td>
+                        <td>${escHtml(p.codigoBarra || '-')}</td>
+                        <td><strong>${escHtml(p.nombre)}</strong></td>
+                        <td>${escHtml(p.unidadBase)}</td>
                         <td>${p.unidadesPorCaja || '-'}</td>
                         <td>${p.stockMinimo}</td>
                         <td>

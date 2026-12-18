@@ -1270,3 +1270,77 @@ tbody tr.expiring-soon {
   .lq-actions .button { flex: 1; justify-content: center; }
   #liq-header-actions { width: 100%; flex-direction: column; align-items: stretch !important; }
 }
+
+/* ==================== FORMULARIOS COMUNES ==================== */
+.form-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+.form-actions { margin-top: 8px; display: flex; gap: 12px; flex-wrap: wrap; }
+.form-hint { display: block; margin-top: 6px; font-size: 12px; color: var(--text-secondary); line-height: 1.45; }
+.form-input:disabled, input:disabled { background-color: var(--surface-hover); color: var(--text-secondary); cursor: not-allowed; }
+
+/* ==================== CONFIGURACIÓN ==================== */
+.settings-item { gap: 16px; }
+.settings-item-info { min-width: 0; cursor: default; }
+label.settings-item-info { cursor: pointer; }
+.settings-item-stacked { flex-direction: column; align-items: stretch; gap: 8px; }
+.settings-item-stacked .settings-item-info h4 { margin-bottom: 0; }
+.settings-number { display: flex; align-items: center; gap: 10px; flex-shrink: 0; color: var(--text-secondary); font-size: 13px; }
+.settings-number input { width: 88px; text-align: center; }
+.config-readonly {
+  margin-bottom: 20px; padding: 12px 16px; border-radius: 12px;
+  background-color: var(--surface-hover); border: 1px solid var(--border);
+  font-size: 13px; color: var(--text-secondary);
+}
+.config-actions { margin-top: 32px; display: flex; gap: 12px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.config-dirty { font-size: 13px; color: var(--text-secondary); margin-right: auto; }
+
+/* ==================== PANTALLAS CHICAS ==================== */
+@media (max-width: 768px) {
+  .main-wrapper { min-width: 0; max-width: 100vw; overflow-x: hidden; }
+  .main-content { max-width: 100%; }
+  .form-grid-2 { grid-template-columns: 1fr; }
+  .form-grid-spacer { display: none; }
+  .settings-grid { grid-template-columns: 1fr; }
+  .card, .table-container, .settings-section { max-width: 100%; }
+  .table-container, .card .table-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .lang-bar { padding-left: 76px; }
+  .mobile-menu-toggle { top: 14px; left: 14px; padding: 10px; width: auto; }
+  .mobile-menu-toggle svg { stroke: var(--text-primary); }
+}
+@media (max-width: 640px) {
+  .settings-item:not(.settings-item-stacked) { flex-wrap: wrap; }
+  .config-actions .button { width: auto; flex: 1; }
+  .profile-header { padding: 20px; }
+}
+
+/* ==================== ENTRADAS ==================== */
+.search-row { display: flex; gap: 12px; }
+.search-row input { flex: 1; min-width: 0; }
+.search-results-list { max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 6px; }
+button.search-result {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  width: 100%; padding: 10px 12px; margin: 0;
+  background: transparent; color: var(--text-primary); border: none; border-radius: 8px;
+  box-shadow: none; font-weight: 400; text-align: left; transform: none;
+}
+button.search-result:hover, button.search-result:focus-visible { background-color: var(--surface-hover); transform: none; box-shadow: none; }
+button.search-result small { color: var(--text-secondary); font-size: 12px; }
+.entry-item { margin-bottom: 12px; padding: 16px; background: var(--surface-hover); }
+.entry-item-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.entry-item-head strong { font-size: 16px; overflow-wrap: anywhere; }
+.entry-item-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.entry-item-grid .form-label { margin-bottom: 4px; font-size: 12px; }
+.entry-item-grid input, .entry-item-grid select { width: 100%; }
+.entry-item-wide { grid-column: span 2; }
+@media (max-width: 768px) {
+  .entry-item-grid { grid-template-columns: 1fr 1fr; }
+  .entry-item-wide { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .entry-item-grid { grid-template-columns: 1fr; }
+  .search-row .button, .search-row button { width: auto; }
+  .entry-item-head .button { width: auto; }
+}
+@media (max-width: 768px) {
+  /* Con el menú abierto, el botón queda al lado del panel y no tapa el logo */
+  body:has(.sidebar.mobile-open) .mobile-menu-toggle { left: calc(var(--sidebar-width) + 14px); }
+}

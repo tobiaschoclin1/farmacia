@@ -1,6 +1,6 @@
 package com.tobias.web.controller;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import com.tobias.util.DatabaseDialect;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -13,16 +13,25 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
+/**
+ * Lotes con stock por fecha de vencimiento. Las fechas límite se calculan en Java y se pasan como parámetro,
+ * así la misma consulta sirve en PostgreSQL y en SQLite.
+ */
 @RestController
 @RequestMapping("/api/vencimientos")
 public class ExpiryController {
 
-    @Autowired
-    private DataSource dataSource;
+    private final DataSource dataSource;
+
+    public ExpiryController(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
 
     @GetMapping
     public List<Map<String, Object>> getVencimientos(@RequestParam(defaultValue = "90") int dias) throws Exception {
         List<Map<String, Object>> items = new ArrayList<>();
+        LocalDate hoy = LocalDate.now();
+        int ventana = Math.max(0, Math.min(dias, 3650));
 
         String sql = """
             SELECT
@@ -32,21 +41,20 @@ public class ExpiryController {
                 l.id AS lote_id,
                 l.fecha_lote,
                 l.fecha_vencimiento,
-                COALESCE(sl.cantidad_base, 0) AS cantidad
+                sl.cantidad_base AS cantidad
             FROM lotes l
             INNER JOIN productos p ON p.id = l.producto_id
-            LEFT JOIN stock_lote sl ON sl.lote_id = l.id
-            WHERE p.activo = true
+            JOIN stock_lote sl ON sl.lote_id = l.id
+            WHERE p.activo = ?
               AND l.fecha_vencimiento IS NOT NULL
-              AND l.fecha_vencimiento <= CURRENT_DATE + (? || ' days')::INTERVAL
-              AND COALESCE(sl.cantidad_base, 0) > 0
+              AND l.fecha_vencimiento <= ?
+              AND sl.cantidad_base > 0
             ORDER BY l.fecha_vencimiento, p.nombre
             """;
 
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-
-            ps.setInt(1, dias);
+        try (Connection c = dataSource.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setBoolean(1, true);
+            DatabaseDialect.setDate(c, ps, 2, hoy.plusDays(ventana));
 
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -59,98 +67,63 @@ public class ExpiryController {
                     item.put("fechaVencimiento", rs.getString("fecha_vencimiento"));
                     item.put("cantidad", rs.getInt("cantidad"));
 
-                    // Calcular días restantes y estado
                     try {
-                        LocalDate fechaVto = LocalDate.parse(rs.getString("fecha_vencimiento"));
-                        long diasRestantes = ChronoUnit.DAYS.between(LocalDate.now(), fechaVto);
-
+                        LocalDate fechaVto = LocalDate.parse(rs.getString("fecha_vencimiento").substring(0, 10));
+                        long diasRestantes = ChronoUnit.DAYS.between(hoy, fechaVto);
                         item.put("diasRestantes", diasRestantes);
                         item.put("fechaFormateada", fechaVto.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-
-                        String estado;
-                        if (diasRestantes < 0) {
-                            estado = "VENCIDO";
-                        } else if (diasRestantes <= 7) {
-                            estado = "VENCE_MUY_PRONTO";
-                        } else if (diasRestantes <= 30) {
-                            estado = "VENCE_PRONTO";
-                        } else {
-                            estado = "VENCE_FUTURO";
-                        }
-                        item.put("estado", estado);
+                        item.put("estado", estado(diasRestantes));
                     } catch (Exception ignored) {
                         item.put("diasRestantes", 0);
                         item.put("fechaFormateada", rs.getString("fecha_vencimiento"));
                         item.put("estado", "VENCIDO");
                     }
-
                     items.add(item);
                 }
             }
         }
-
         return items;
+    }
+
+    static String estado(long diasRestantes) {
+        if (diasRestantes < 0) return "VENCIDO";
+        if (diasRestantes <= 7) return "VENCE_MUY_PRONTO";
+        if (diasRestantes <= 30) return "VENCE_PRONTO";
+        return "VENCE_FUTURO";
     }
 
     @GetMapping("/stats")
     public Map<String, Integer> getStats() throws Exception {
         Map<String, Integer> stats = new LinkedHashMap<>();
+        LocalDate hoy = LocalDate.now();
 
         try (Connection c = dataSource.getConnection()) {
-            // Vencidos
-            String sqlVencidos = """
-                SELECT COUNT(DISTINCT l.id)
-                FROM lotes l
-                LEFT JOIN stock_lote sl ON sl.lote_id = l.id
-                INNER JOIN productos p ON p.id = l.producto_id
-                WHERE p.activo = true
-                  AND l.fecha_vencimiento IS NOT NULL
-                  AND l.fecha_vencimiento < CURRENT_DATE
-                  AND COALESCE(sl.cantidad_base, 0) > 0
-                """;
+            stats.put("vencidos", contar(c, null, hoy.minusDays(1)));
+            stats.put("vencen7dias", contar(c, hoy, hoy.plusDays(7)));
+            stats.put("vencen30dias", contar(c, hoy, hoy.plusDays(30)));
+        }
+        return stats;
+    }
 
-            try (PreparedStatement ps = c.prepareStatement(sqlVencidos);
-                 ResultSet rs = ps.executeQuery()) {
-                stats.put("vencidos", rs.next() ? rs.getInt(1) : 0);
-            }
-
-            // Vencen en 7 días
-            String sql7dias = """
-                SELECT COUNT(DISTINCT l.id)
-                FROM lotes l
-                LEFT JOIN stock_lote sl ON sl.lote_id = l.id
-                INNER JOIN productos p ON p.id = l.producto_id
-                WHERE p.activo = true
-                  AND l.fecha_vencimiento IS NOT NULL
-                  AND l.fecha_vencimiento >= CURRENT_DATE
-                  AND l.fecha_vencimiento <= CURRENT_DATE + INTERVAL '7 days'
-                  AND COALESCE(sl.cantidad_base, 0) > 0
-                """;
-
-            try (PreparedStatement ps = c.prepareStatement(sql7dias);
-                 ResultSet rs = ps.executeQuery()) {
-                stats.put("vencen7dias", rs.next() ? rs.getInt(1) : 0);
-            }
-
-            // Vencen en 30 días
-            String sql30dias = """
-                SELECT COUNT(DISTINCT l.id)
-                FROM lotes l
-                LEFT JOIN stock_lote sl ON sl.lote_id = l.id
-                INNER JOIN productos p ON p.id = l.producto_id
-                WHERE p.activo = true
-                  AND l.fecha_vencimiento IS NOT NULL
-                  AND l.fecha_vencimiento >= CURRENT_DATE
-                  AND l.fecha_vencimiento <= CURRENT_DATE + INTERVAL '30 days'
-                  AND COALESCE(sl.cantidad_base, 0) > 0
-                """;
-
-            try (PreparedStatement ps = c.prepareStatement(sql30dias);
-                 ResultSet rs = ps.executeQuery()) {
-                stats.put("vencen30dias", rs.next() ? rs.getInt(1) : 0);
+    /** Lotes con stock cuyo vencimiento cae entre desde y hasta (inclusive; desde null = sin límite inferior). */
+    private static int contar(Connection c, LocalDate desde, LocalDate hasta) throws SQLException {
+        String sql = """
+            SELECT COUNT(DISTINCT l.id)
+            FROM lotes l
+            JOIN stock_lote sl ON sl.lote_id = l.id
+            INNER JOIN productos p ON p.id = l.producto_id
+            WHERE p.activo = ?
+              AND l.fecha_vencimiento IS NOT NULL
+              AND sl.cantidad_base > 0
+              AND l.fecha_vencimiento <= ?
+            """ + (desde != null ? " AND l.fecha_vencimiento >= ?" : "");
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setBoolean(1, true);
+            DatabaseDialect.setDate(c, ps, 2, hasta);
+            if (desde != null) DatabaseDialect.setDate(c, ps, 3, desde);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
             }
         }
-
-        return stats;
     }
 }
